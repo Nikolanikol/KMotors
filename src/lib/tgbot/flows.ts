@@ -20,6 +20,7 @@ import { send, edit, answerCallback, tg, type Keyboard } from "./api";
 import { normalizePartNumber } from "./partNumber";
 import { getClient, upsertClient, updateClient, logMessage, type BotClient } from "./store";
 import { notifyManagers, relayFromClient, refreshHeader, ensureTopic } from "./inbox";
+import { sourceLabel } from "./source";
 import {
   t, botLangFrom, esc, faqItems, stepsText, labelOf,
   COUNTRIES, BUDGETS, TIMEFRAMES, type BotLang,
@@ -203,7 +204,8 @@ async function saveLead(c: BotClient, message: string): Promise<void> {
       name: [c.first_name, c.last_name].filter(Boolean).join(" ") || "Telegram",
       // У leads телефон NOT NULL; из бота его нет — пустая строка, как у регистраций.
       phone: "",
-      message,
+      // source_page остаётся «tg_bot» (по нему фильтр админки); метку площадки — в текст.
+      message: `${message} · откуда: ${sourceLabel(c.source)}`,
       source_page: "tg_bot",
       car_id: c.car_id,
       car_name: c.car_name,
