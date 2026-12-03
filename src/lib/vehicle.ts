@@ -2,6 +2,7 @@
 // Используется и на странице детали, и в блоке «Рекомендуемые авто».
 
 import { isEncarBlockBody } from "@/lib/vehicleStatus";
+import { encarDirectAllowed, encarFailureReason, reportEncarDirect } from "@/lib/encarDirect";
 
 /**
  * ⚠️ Мобильный User-Agent обязателен: Encar отдаёт 404 с HTML-блокировкой на UA серверного
@@ -43,8 +44,12 @@ export function isEncarBlockPage(res: Response, body: string): boolean {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type EncarRaw = Record<string, any>;
 
-export async function fetchVehicleData(id: string): Promise<EncarRaw | null> {
-  // Основной источник — прямой Encar API, кэш 1 час
+/**
+ * Прямой запрос к Encar. `undefined` — путь не сработал (сеть, таймаут, блокировка,
+ * не-2xx), идём в прокси; `null` — честный 404, машина продана; иначе данные.
+ * Каждый исход отчитывается предохранителю (`encarDirect.ts`).
+ */
+async function fromEncarDirect(id: string): Promise<EncarRaw | null | undefined> {
   try {
     const res = await fetch(`https://api.encar.com/v1/readside/vehicle/${id}`, {
       headers: { "user-agent": ENCAR_UA },
@@ -56,26 +61,47 @@ export async function fetchVehicleData(id: string): Promise<EncarRaw | null> {
     // переадресацией на has_been_cr_blocked_*.html. Это не «продана»: идём в прокси.
     if (res.status === 404) {
       const body = await res.text();
-      if (isEncarBlockPage(res, body)) throw new Error("Encar blocked");
+      if (isEncarBlockPage(res, body)) {
+        reportEncarDirect(false, "404 со страницей блокировки");
+        return undefined;
+      }
+      reportEncarDirect(true);
       return null;
     }
-    if (!res.ok) throw new Error(`Encar ${res.status}`);
+    if (!res.ok) {
+      reportEncarDirect(false, `HTTP ${res.status}`);
+      return undefined;
+    }
+    const json = await res.json();
+    reportEncarDirect(true);
+    return json;
+  } catch (e) {
+    reportEncarDirect(false, encarFailureReason(e));
+    return undefined;
+  }
+}
+
+export async function fetchVehicleData(id: string): Promise<EncarRaw | null> {
+  // Основной источник — прямой Encar API, кэш 1 час. Предохранитель закрыл прямой
+  // путь (Encar отказывает серверу) — сразу в прокси, не тратя заведомо пустой запрос.
+  if (encarDirectAllowed()) {
+    const direct = await fromEncarDirect(id);
+    if (direct !== undefined) return direct;
+  }
+
+  // Fallback: тот же прокси что использует каталог
+  try {
+    const res = await fetch(
+      `https://encar-proxy-main.onrender.com/api/vehicle/${id}`,
+      {
+        next: { revalidate: 3600 },
+        signal: AbortSignal.timeout(FALLBACK_TIMEOUT_MS),
+      },
+    );
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`proxy ${res.status}`);
     return await res.json();
   } catch {
-    // Fallback: тот же прокси что использует каталог
-    try {
-      const res = await fetch(
-        `https://encar-proxy-main.onrender.com/api/vehicle/${id}`,
-        {
-          next: { revalidate: 3600 },
-          signal: AbortSignal.timeout(FALLBACK_TIMEOUT_MS),
-        },
-      );
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error(`proxy ${res.status}`);
-      return await res.json();
-    } catch {
-      throw new VehicleUpstreamError(id);
-    }
+    throw new VehicleUpstreamError(id);
   }
 }

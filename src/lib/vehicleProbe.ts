@@ -12,6 +12,7 @@
 // ожидание таймаута.
 
 import { classifyVehicleResponse, type VehicleVerdict } from "@/lib/vehicleStatus";
+import { encarDirectAllowed, encarFailureReason, reportEncarDirect, resetEncarDirect } from "@/lib/encarDirect";
 
 /** Без мобильного UA Encar отвечает 404 с HTML-блокировкой (см. vehicleRecord.ts). */
 const ENCAR_UA =
@@ -31,6 +32,7 @@ const inflight = new Map<string, Promise<VehicleVerdict>>();
 export function resetVehicleProbe(): void {
   cache.clear();
   inflight.clear();
+  resetEncarDirect();
 }
 
 type FetchLike = (url: string, init: { headers: Record<string, string>; signal: AbortSignal; cache: "no-store" }) => Promise<{
@@ -40,6 +42,9 @@ type FetchLike = (url: string, init: { headers: Record<string, string>; signal: 
 }>;
 
 async function probeOnce(id: string, fetchImpl: FetchLike): Promise<VehicleVerdict> {
+  // Encar отказывает серверу (предохранитель закрыт) — вердикт «неизвестно» без запроса:
+  // страница отдаст свой статус, как при любой аварии.
+  if (!encarDirectAllowed()) return "unknown";
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
   try {
@@ -49,8 +54,12 @@ async function probeOnce(id: string, fetchImpl: FetchLike): Promise<VehicleVerdi
       cache: "no-store",
     });
     const body = await res.text();
-    return classifyVehicleResponse({ status: res.status, contentType: res.headers.get("content-type"), body });
+    const verdict = classifyVehicleResponse({ status: res.status, contentType: res.headers.get("content-type"), body });
+    // «unknown» здесь — блокировка, 5xx или не-JSON: путь не сработал.
+    reportEncarDirect(verdict !== "unknown", `HTTP ${res.status}`);
+    return verdict;
   } catch (e) {
+    reportEncarDirect(false, encarFailureReason(e));
     console.warn(`[vehicleProbe] ${id}: ${(e as Error)?.name ?? "error"} — вердикт unknown`);
     return "unknown";
   } finally {

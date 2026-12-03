@@ -3,6 +3,8 @@
 // самый уникальный контент карточки — отсутствовал в HTML и не индексировался.
 // Теперь фетч серверный и кэшируется на час.
 
+import { encarDirectAllowed, encarFailureReason, reportEncarDirect } from "@/lib/encarDirect";
+
 const PRIMARY_TIMEOUT_MS = 8000;
 
 /**
@@ -63,6 +65,9 @@ export async function fetchVehicleRecord(
   vehicleNo: string | undefined,
 ): Promise<VehicleRecord | null> {
   if (!id || !vehicleNo) return null;
+  // Прямой путь закрыт предохранителем (Encar отказывает серверу), а своего пути через
+  // прокси у истории нет — блок просто не рисуем, без заведомо пустого запроса и строки в лог.
+  if (!encarDirectAllowed()) return null;
 
   try {
     const res = await fetch(
@@ -77,12 +82,18 @@ export async function fetchVehicleRecord(
       // ⚠️ Не молчим: «нет записи» и «Encar нас не пускает» выглядели одинаково (блок просто
       // исчезал), поэтому поломку с UA никто не видел. 404 бывает и законно — у ~4% машин
       // нет страховой записи, — но код сбоя должен оставаться в логе контейнера.
+      // Честный 404 (нет страховой записи) — Encar ответил, путь жив. HTML вместо JSON и
+      // прочие коды — сбой пути.
+      const html = (res.headers?.get?.("content-type") ?? "").includes("text/html");
+      reportEncarDirect(res.status === 404 && !html, `HTTP ${res.status}`);
       console.warn(`[record] Encar ответил ${res.status} для ${id}`);
       return null;
     }
     const json = await res.json();
+    reportEncarDirect(true);
     return json && typeof json === "object" ? (json as VehicleRecord) : null;
   } catch (e) {
+    reportEncarDirect(false, encarFailureReason(e));
     console.warn(`[record] запрос истории для ${id} не удался:`, (e as Error)?.message);
     return null;
   }
