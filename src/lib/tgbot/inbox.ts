@@ -20,20 +20,13 @@ import {
   supersedePendingDrafts, type BotClient, type BotStatus, type BotDraft,
 } from "./store";
 import { esc, labelOf, COUNTRIES, BUDGETS, TIMEFRAMES } from "./texts";
+import { sourceLabel } from "./source";
 
 const STATUS_LABEL: Record<BotStatus, string> = {
   new: "🆕 новая",
   in_work: "🔵 в работе",
   deal: "✅ договор",
   lost: "❌ отказ",
-};
-
-const SOURCE_LABEL: Record<string, string> = {
-  car: "кнопка Telegram на машине",
-  sold: "страница проданной машины",
-  part: "страница запчасти",
-  website: "плавающая кнопка сайта",
-  direct: "написал боту сам",
 };
 
 export function inboxChatId(): string | null {
@@ -44,19 +37,13 @@ function clientName(c: BotClient): string {
   return [c.first_name, c.last_name].filter(Boolean).join(" ") || "Без имени";
 }
 
-function sourceKind(source: string | null): string {
-  if (!source) return "direct";
-  const k = source.split("_")[0];
-  return SOURCE_LABEL[k] ? k : "direct";
-}
-
 /** Текст шапки темы — всё, что менеджеру надо знать о клиенте, на одном экране. */
 export function headerText(c: BotClient, inTopic = true): string {
   const lines = [
     // Ссылка tg://user — в тексте, не кнопкой: кнопку Telegram отвергает целиком
     // (BUTTON_USER_PRIVACY_RESTRICTED), если клиент закрыл профиль, и шапка не встала бы.
     `👤 <b>${esc(clientName(c))}</b>${c.username ? ` (@${esc(c.username)})` : ""} · <a href="tg://user?id=${c.chat_id}">профиль</a>`,
-    `🗣 ${c.lang.toUpperCase()} · откуда: ${SOURCE_LABEL[sourceKind(c.source)]}`,
+    `🗣 ${c.lang.toUpperCase()} · откуда: ${esc(sourceLabel(c.source))}`,
   ];
   if (c.car_id || c.car_name) {
     lines.push(

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decide, isQuietForManagers, isGoodTimeForClients, isOffHours } from "@/lib/tgbot/reminders";
 import { normalizePartNumber } from "@/lib/tgbot/partNumber";
 import { botLangFrom } from "@/lib/tgbot/texts";
+import { sourceLabel, DIRECT_SOURCE } from "@/lib/tgbot/source";
 import type { BotClient } from "@/lib/tgbot/store";
 
 // 2026-11-27 07:00 UTC = 16:00 KST, 10:00 MSK — день для всех.
@@ -142,5 +143,33 @@ describe("язык бота", () => {
     expect(botLangFrom("en-US")).toBe("en");
     expect(botLangFrom("ka")).toBe("en");
     expect(botLangFrom(undefined)).toBe("en");
+  });
+});
+
+describe("откуда пришёл клиент (?start=)", () => {
+  it("пустой параметр — написал боту сам", () => {
+    expect(sourceLabel(null)).toBe(DIRECT_SOURCE);
+    expect(sourceLabel("")).toBe(DIRECT_SOURCE);
+  });
+
+  it("сайт: машину и деталь шапка показывает отдельно, уточнение не дублируем", () => {
+    expect(sourceLabel("car_41234567")).toBe("кнопка Telegram на машине");
+    expect(sourceLabel("sold_41234567")).toBe("страница проданной машины");
+    expect(sourceLabel("part_2630035505")).toBe("страница запчасти");
+    expect(sourceLabel("website")).toBe("плавающая кнопка сайта");
+  });
+
+  it("соцсети AXIS, с роликом после «_» и без", () => {
+    expect(sourceLabel("ig")).toBe("Instagram");
+    expect(sourceLabel("tt")).toBe("TikTok");
+    expect(sourceLabel("yt")).toBe("YouTube");
+    expect(sourceLabel("th")).toBe("Threads");
+    expect(sourceLabel("tg")).toBe("группа Telegram");
+    expect(sourceLabel("ig_morning")).toBe("Instagram · morning");
+    expect(sourceLabel("TT_k5_vs_drom")).toBe("TikTok · k5_vs_drom");
+  });
+
+  it("незнакомая метка видна как есть, а не прячется под «написал боту сам»", () => {
+    expect(sourceLabel("test")).toBe("ссылка с меткой «test»");
   });
 });
