@@ -21,6 +21,7 @@ import { normalizePartNumber } from "./partNumber";
 import { getClient, upsertClient, updateClient, logMessage, type BotClient } from "./store";
 import { notifyManagers, relayFromClient, refreshHeader, ensureTopic } from "./inbox";
 import { sourceLabel } from "./source";
+import { buildCoreLead, buyerWants, queueLeadToCore } from "./coreLeads";
 import {
   t, botLangFrom, esc, faqItems, stepsText, labelOf,
   COUNTRIES, BUDGETS, TIMEFRAMES, type BotLang,
@@ -146,6 +147,7 @@ export async function handleStart(from: TgUser, param: string): Promise<void> {
       source: param, car_id: id, car_name: snap ? carTitle(snap) : null,
       last_client_msg_at: now, offered_at: carId ? now : null, followup_sent_at: null,
     });
+    queueLeadToCore(buildCoreLead(c));
 
     if (soldId) {
       // Подписка «пришлём похожие»: логика прежняя (savedSearches).
@@ -166,11 +168,13 @@ export async function handleStart(from: TgUser, param: string): Promise<void> {
 
   if (partNo) {
     const c = await touchClient(from, { source: param, part_number: partNo, last_client_msg_at: now });
+    queueLeadToCore(buildCoreLead(c));
     await lookupPart(c, partNo);
     return;
   }
 
   const c = await touchClient(from, { source: param || null, last_client_msg_at: now });
+  queueLeadToCore(buildCoreLead(c));
   await sendMenu(c, from.first_name);
   await ensureTopic(c);
 }
@@ -195,6 +199,7 @@ async function finishQualification(c: BotClient): Promise<void> {
       ].filter(Boolean).join("\n"),
   );
   await saveLead(c, "Заявка из бота: " + [c.country, c.budget && labelOf(BUDGETS, c.budget, "ru"), c.timeframe && labelOf(TIMEFRAMES, c.timeframe, "ru")].filter(Boolean).join(", "));
+  queueLeadToCore(buildCoreLead(c, { segment: "buyer", wants: buyerWants(c) }));
 }
 
 /** Строка в leads — чтобы заявка из бота была в админке рядом с заявками с сайта. */

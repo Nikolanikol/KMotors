@@ -10,6 +10,7 @@
 |---|---|
 | `flows.ts` | сторона клиента: `/start` (car_, sold_, part_, website; соцсети ig, tt, yt, th, tg), меню, кнопки `b:*`, сообщения |
 | `source.ts` | подпись «откуда» по параметру `/start` — для шапки темы и строки в `leads` |
+| `coreLeads.ts` | лид в CRM autopost-core (`POST /api/v1/leads`): при `/start` и по готовой анкете |
 | `inbox.ts` | сторона менеджера: тема клиента, шапка с кнопками статуса `m:*`, пересылка в обе стороны |
 | `store.ts` | таблица `tg_bot_clients` (`sql/047_tg_bot_clients.sql`) |
 | `reminders.ts` | кому напомнить / кому «дожим»; крон `/api/bot/reminders` (`bot-reminders`, каждые 10 мин) |
@@ -35,6 +36,10 @@
   (перезаписывается при каждом /start), подпись — `sourceLabel` в `source.ts`. Незнакомая метка
   показывается как есть. `source_page` в `leads` не менять — по нему фильтр админки; метка идёт в текст.
 - Модуль не бросает: сбой базы или Telegram не должен ронять вебхук (Telegram ретраит).
+- CRM ядра (решение владельца 03.12.2026): `/start` → лид `tg:<id>` с меткой как есть; готовая
+  анкета → тот же лид, `segment: "buyer"` и ответы кнопками в `wants`. Только id, ник, имя и ответы —
+  телефон, почту, документы не слать. Отправка в `after()` — после ответа Telegram, таймаут 4 с,
+  сбой — строка в лог. Без `AUTOPOST_LEADS_URL` или `AUTOPOST_API_KEY` — молча не шлёт.
 - Ссылку `tg://user` — только в тексте, не кнопкой (`BUTTON_USER_PRIVACY_RESTRICTED`
   роняет всё сообщение).
 
@@ -72,5 +77,7 @@
 4. Выполнить `sql/047_tg_bot_clients.sql` в Supabase → SQL Editor.
 5. Coolify → Scheduled Tasks: `bot-reminders`, `node ./scripts/cron/run.mjs bot-reminders`,
    `*/10 * * * *`.
+6. Лиды в CRM autopost-core (по желанию): в Coolify `AUTOPOST_LEADS_URL` — полный адрес
+   `…/api/v1/leads` ядра, `AUTOPOST_API_KEY` — ключ API ядра.
 
 Тесты — `tests/telegram/tgbot.spec.ts`.
