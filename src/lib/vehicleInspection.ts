@@ -11,6 +11,8 @@
 // Лист есть примерно у 95% машин. Блок необязательный: при любой ошибке
 // возвращаем null и просто не рендерим его — страница авто не падает.
 
+import { encarDirectAllowed, encarFailureReason, reportEncarDirect } from "@/lib/encarDirect";
+
 const PRIMARY_TIMEOUT_MS = 8000;
 
 const MOBILE_UA =
@@ -70,6 +72,9 @@ export async function fetchVehicleInspection(
   vehicleId: string | number | undefined,
 ): Promise<RawInspection | null> {
   if (!vehicleId) return null;
+  // Прямой путь закрыт предохранителем (Encar отказывает серверу), своего пути через
+  // прокси у листа нет — блок не рисуем, без заведомо пустого запроса и строки в лог.
+  if (!encarDirectAllowed()) return null;
 
   try {
     const res = await fetch(
@@ -86,19 +91,23 @@ export async function fetchVehicleInspection(
         const blocked =
           body.includes("has_been_cr_blocked") ||
           (res.headers.get("content-type") ?? "").includes("text/html");
+        reportEncarDirect(!blocked, "404 со страницей блокировки");
         console.warn(
           blocked
             ? `[vehicleInspection] ${vehicleId}: 404 со страницей блокировки Encar — это сбой, не «нет листа»`
             : `[vehicleInspection] ${vehicleId}: 404 — листа осмотра нет`,
         );
       } else {
+        reportEncarDirect(false, `HTTP ${res.status}`);
         console.warn(`[vehicleInspection] ${vehicleId}: сбой, HTTP ${res.status}`);
       }
       return null;
     }
     const json = await res.json();
+    reportEncarDirect(true);
     return json && typeof json === "object" ? (json as RawInspection) : null;
   } catch (e) {
+    reportEncarDirect(false, encarFailureReason(e));
     console.warn(
       `[vehicleInspection] ${vehicleId}: сбой запроса (${e instanceof Error ? e.name : "unknown"})`,
     );
