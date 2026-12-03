@@ -1,4 +1,4 @@
-import { NextResponse, type NextFetchEvent } from "next/server";
+import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isbot } from "isbot";
@@ -12,9 +12,6 @@ import {
   isCanonicalHostHeader,
 } from "@/lib/routes";
 
-// IP адреса которые не трекаем (разработчики, владельцы)
-const EXCLUDED_IPS = ["14.5.115.104"];
-
 // ⚠️ Списки путей ядер (Корея, 410, редиректы, витрина аукциона, исключения)
 // живут в манифестах `src/lib/routes/*`. Новый маршрут ядра — туда, не сюда:
 // здесь только порядок шагов и сборка ответов.
@@ -24,47 +21,6 @@ const EXCLUDED_IPS = ["14.5.115.104"];
 // служебный вход: не индексируется, не считается в аналитике, без гео-скрытия.
 function isCanonicalHost(request: NextRequest): boolean {
   return isCanonicalHostHeader(request.headers.get("host"));
-}
-
-function shouldTrack(request: NextRequest): boolean {
-  // Пропускаем RSC-запросы Next.js (React Server Component payload)
-  const accept = request.headers.get("accept") || "";
-  if (accept.includes("text/x-component")) return false;
-
-  // Пропускаем prefetch-запросы (hover на ссылку)
-  if (request.headers.get("next-router-prefetch") === "1") return false;
-  if (request.headers.get("purpose") === "prefetch") return false;
-
-  // Пропускаем ботов
-  const ua = request.headers.get("user-agent") || "";
-  if (!ua || isbot(ua)) return false;
-
-  // Пропускаем владельца сайта: служебный хост, cookie админки, известный IP.
-  // Через служебный поддомен ходит только владелец — считать эти заходы
-  // трафиком значит портить собственную статистику.
-  if (!isCanonicalHost(request)) return false;
-  const adminSession = request.cookies.get("admin_session");
-  if (adminSession?.value) return false;
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "";
-  if (EXCLUDED_IPS.includes(ip)) return false;
-
-  // Пропускаем localhost (разработка)
-  const hostname = request.nextUrl.hostname;
-  if (hostname === "localhost" || hostname === "127.0.0.1") return false;
-
-  // Пропускаем саморефералы (переходы внутри сайта)
-  const referer = request.headers.get("referer") || "";
-  if (referer) {
-    try {
-      const refHost = new URL(referer).hostname;
-      const ownHost = request.nextUrl.hostname;
-      if (refHost === ownHost) return false;
-    } catch {}
-  }
-
-  return true;
 }
 
 // Запрос самой страницы (HTML), а не подгрузки при клиентской навигации. Статус
@@ -150,12 +106,8 @@ async function refreshSupabaseSession(request: NextRequest, response: NextRespon
   }
 }
 
-export async function middleware(request: NextRequest, event: NextFetchEvent) {
-  // ⚠️ event пробрасывается в handle НАМЕРЕННО: вся логика живёт там, а
-  // аналитике нужен waitUntil, чтобы фоновый запрос успел уйти до того, как
-  // рантайм свернёт вызов. Без проброса TypeScript молча возьмёт глобальный
-  // DOM-Event, у которого waitUntil нет.
-  const response = await handle(request, event);
+export async function middleware(request: NextRequest) {
+  const response = await handle(request);
 
   // ⚠️ Служебный хост обязан быть закрыт от индексации, иначе в выдаче окажется
   // ПОЛНАЯ копия сайта на втором домене. Заголовок ставится здесь, поверх ЛЮБОГО
@@ -171,7 +123,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   return response;
 }
 
-async function handle(request: NextRequest, event: NextFetchEvent) {
+async function handle(request: NextRequest) {
   const ua = request.headers.get("user-agent") || "";
   const path = request.nextUrl.pathname;
 
@@ -311,42 +263,14 @@ async function handle(request: NextRequest, event: NextFetchEvent) {
       : "";
     setIfChanged("x-user-country", country, 60 * 60 * 24); // 24 часа
 
-    // Аналитика — только реальные пользователи, не боты и не RSC
-    if (shouldTrack(request)) {
-      const referrer = request.headers.get("referer") || "";
-      const origin = request.nextUrl.origin;
-      // Страна — бесплатный заголовок Vercel, на localhost будет пустым
-      const country = request.headers.get("cf-ipcountry") || request.headers.get("x-country") || "";
-      // Устройство — определяем по User-Agent
-      const ua = request.headers.get("user-agent") || "";
-      const device = /mobile|android|iphone|ipad|ipod/i.test(ua)
-        ? "mobile"
-        : /tablet|ipad/i.test(ua)
-        ? "tablet"
-        : "desktop";
-
-      // ⚠️ event.waitUntil, а НЕ голый fetch. Без него middleware возвращает
-      // ответ, рантайм сворачивает вызов, и запрос к /api/track может не
-      // успеть уйти вовсе — в логах при этом пусто, потому что ошибки не
-      // было. Именно так счётчик и замолчал: эндпоинт исправен, а строк нет.
-      //
-      // ⚠️ И НЕ `.catch(() => {})`. Провал записи — это не мелочь, которую
-      // можно проглотить: по этим цифрам принимают решения, а молчащий
-      // счётчик хуже отсутствующего. Пусть ляжет в лог контейнера.
-      event.waitUntil(
-        fetch(`${origin}/api/track`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ path, referrer, country, device }),
-        })
-          .then(async (r) => {
-            if (!r.ok) {
-              console.error(`[track] ${r.status} на ${path}:`, (await r.text().catch(() => "")).slice(0, 200));
-            }
-          })
-          .catch((e) => console.error(`[track] запрос не ушёл (${path}):`, e)),
-      );
-    }
+    // ⚠️ Серверного счётчика просмотров (POST в /api/track на каждый заход) здесь
+    // больше НЕТ — выключен 04.12.2026 по решению владельца. На Coolify он не записал
+    // ни одного просмотра: `request.nextUrl.origin` внутри контейнера — адрес, к
+    // которому сам сервер не подключается, и каждый заход давал в логе
+    // «[track] запрос не ушёл» (проверено тремя заходами: 3 из 3 мгновенно). Посещения
+    // смотрим в GA4 и Метрике. Блок «Посещения» в /admin читает page_views и
+    // будет пустым — он и был пустым. Просмотры машин (`car_view`) шлёт браузер из
+    // CarViewTracker, они работают и остаются.
 
     return response;
   }

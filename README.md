@@ -26,7 +26,7 @@
 - **Multilingual** — Russian (default), English, Georgian, Arabic — `react-i18next`, geo/cookie/Accept-Language-based redirect in middleware. Korean is disabled (301 → `/en/*`)
 - **Telegram integration** — lead and cart-request notifications, SEO digest + approval, webhook-driven admin actions
 - **Admin panel** — password-protected route (`/admin`) for blog/content management
-- **Analytics** — first-party click tracking (`/api/track`, bot/self-referral/admin filtered in middleware), GA4, Yandex Metrika, Search Console
+- **Analytics** — GA4, Yandex Metrika, Search Console; `/api/track` receives only browser `car_view` events (the server-side pageview counter in middleware was switched off on 2026-12-04)
 - **SEO plumbing** — per-section sitemaps (main, catalog, parts, fitment, blog), `robots.ts`, IndexNow, security headers
 
 ---
@@ -167,7 +167,7 @@ src/
 ├── utils/                  # customs calculator, currency rates, slugs, plate validation
 ├── locales/                # i18n translations (ru, en, ka, ar)
 └── middleware.ts            # lang routing/redirects, legacy-URL 301/308s, admin guard,
-                              # bot filtering, first-party analytics dispatch
+                              # bot filtering
 ```
 
 ---
