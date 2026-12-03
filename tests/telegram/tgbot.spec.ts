@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { decide, isQuietForManagers, isGoodTimeForClients, isOffHours } from "@/lib/tgbot/reminders";
 import { normalizePartNumber } from "@/lib/tgbot/partNumber";
 import { botLangFrom } from "@/lib/tgbot/texts";
 import { sourceLabel, DIRECT_SOURCE } from "@/lib/tgbot/source";
+import { buildCoreLead, buyerWants, sendLeadToCore } from "@/lib/tgbot/coreLeads";
 import type { BotClient } from "@/lib/tgbot/store";
 
 // 2026-11-27 07:00 UTC = 16:00 KST, 10:00 MSK — день для всех.
@@ -171,5 +172,66 @@ describe("откуда пришёл клиент (?start=)", () => {
 
   it("незнакомая метка видна как есть, а не прячется под «написал боту сам»", () => {
     expect(sourceLabel("test")).toBe("ссылка с меткой «test»");
+  });
+});
+
+describe("лид в CRM ядра", () => {
+  it("метка /start идёт как есть, только поля контракта", () => {
+    const lead = buildCoreLead(client({ chat_id: 777, username: "ivan_k", source: "tt_morning", country: "RU", car_name: "Kia K5" }));
+    expect(lead).toEqual({
+      source: "bot", external_ref: "tg:777", channel: "telegram",
+      username: "ivan_k", display_name: "Иван", source_label: "tt_morning",
+    });
+  });
+
+  it("пустая метка, ник и имя не отправляются", () => {
+    const lead = buildCoreLead(client({ first_name: "  ", username: null, source: "" }));
+    expect(lead).toEqual({ source: "bot", external_ref: "tg:1", channel: "telegram" });
+    expect(Object.keys(lead)).not.toContain("source_label");
+  });
+
+  it("имя обрезается до 40 знаков, @ у ника снимается", () => {
+    const lead = buildCoreLead(client({ first_name: "А".repeat(60), username: "@ivan" }));
+    expect(lead.display_name).toHaveLength(40);
+    expect(lead.username).toBe("ivan");
+  });
+
+  it("анкета: покупатель и ответы кнопками без эмодзи", () => {
+    const c = client({ source: "ig", country: "RU", budget: "b2", timeframe: "1m" });
+    expect(buildCoreLead(c, { segment: "buyer", wants: buyerWants(c) })).toEqual({
+      source: "bot", external_ref: "tg:1", channel: "telegram", display_name: "Иван", source_label: "ig",
+      segment: "buyer", wants: "Подбор с менеджером: Россия, бюджет 1,5–2,5 млн ₽, срок: в течение месяца",
+    });
+  });
+
+  it("анкета по машине: бюджет не спрашивали", () => {
+    expect(buyerWants(client({ car_id: "41234567", car_name: "Kia K5 2022", country: "KG", timeframe: "now" })))
+      .toBe("По машине Kia K5 2022: Киргизия, срок: готов покупать сейчас");
+  });
+
+  describe("отправка", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it("без AUTOPOST_LEADS_URL или ключа — спит, запроса нет", async () => {
+      vi.stubEnv("AUTOPOST_LEADS_URL", "");
+      vi.stubEnv("AUTOPOST_API_KEY", "k");
+      const fetchSpy = vi.fn();
+      vi.stubGlobal("fetch", fetchSpy);
+      await sendLeadToCore(buildCoreLead(client()));
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it("сбой сети не бросает", async () => {
+      vi.stubEnv("AUTOPOST_LEADS_URL", "https://core.test/api/v1/leads");
+      vi.stubEnv("AUTOPOST_API_KEY", "k");
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("ECONNRESET")));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await expect(sendLeadToCore(buildCoreLead(client()))).resolves.toBeUndefined();
+      expect(warn).toHaveBeenCalledOnce();
+    });
   });
 });
