@@ -11,6 +11,7 @@ import { telegramChatId, telegramChatIds } from "@/lib/telegramChats";
 import { handleStart, handleClientMessage, handleClientCallback } from "@/lib/tgbot/flows";
 import { isInboxChat, handleInboxMessage, handleManagerCallback, handleDraftCallback } from "@/lib/tgbot/inbox";
 import { getClient as getBotClient } from "@/lib/tgbot/store";
+import { forwardToCore } from "@/lib/tgbot/coreInbox";
 
 // Все администраторы — могут получать уведомления и запускать команды
 function isAdmin(chatId: number) {
@@ -75,9 +76,10 @@ export async function POST(req: NextRequest) {
       }
     | undefined;
 
-  // Группа менеджеров: сообщения в темах клиентов уходят клиентам.
+  // Группа менеджеров: сообщения в темах клиентов уходят клиентам, в остальных темах
+  // (директ Instagram, их ведёт ядро autopost-core) — апдейт целиком ядру.
   if (message?.chat && isInboxChat(message.chat.id)) {
-    await handleInboxMessage(message as Parameters<typeof handleInboxMessage>[0]);
+    await handleInboxMessage(message as Parameters<typeof handleInboxMessage>[0], body);
     return ok();
   }
 
@@ -213,6 +215,15 @@ export async function POST(req: NextRequest) {
       ? await handleDraftCallback(callbackQuery.data, callbackQuery.from)
       : await handleManagerCallback(callbackQuery.data, callbackQuery.from, getBotClient);
     await telegramRequest("answerCallbackQuery", { callback_query_id: callbackQuery.id, text: note });
+    return ok();
+  }
+
+  // Кнопки этапа лида в шапке темы директа Instagram («ls:<лид>:<этап>») — тему ведёт ядро
+  // autopost-core тем же ботом, а нажатие приходит сюда. Апдейт целиком — ядру, ДО гейта
+  // isAdmin (иначе «⛔ Нет доступа»). На нажатие отвечает ядро, здесь — только если оно
+  // апдейт не приняло (coreInbox.ts). Не из группы менеджеров — как раньше, гейт ниже.
+  if (callbackQuery.data?.startsWith("ls:") && isInboxChat(callbackQuery.message?.chat?.id)) {
+    forwardToCore(body);
     return ok();
   }
 

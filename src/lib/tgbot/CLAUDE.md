@@ -11,6 +11,7 @@
 | `flows.ts` | сторона клиента: `/start` (car_, sold_, part_, website; соцсети ig, tt, yt, th, tg), меню, кнопки `b:*`, сообщения |
 | `source.ts` | подпись «откуда» по параметру `/start` — для шапки темы и строки в `leads` |
 | `coreLeads.ts` | лид в CRM autopost-core (`POST /api/v1/leads`): при `/start` и по готовой анкете |
+| `coreInbox.ts` | апдейты для тем директа Instagram — в ядро (`POST /api/v1/telegram/updates`) |
 | `inbox.ts` | сторона менеджера: тема клиента, шапка с кнопками статуса `m:*`, пересылка в обе стороны |
 | `store.ts` | таблица `tg_bot_clients` (`sql/047_tg_bot_clients.sql`) |
 | `reminders.ts` | кому напомнить / кому «дожим»; крон `/api/bot/reminders` (`bot-reminders`, каждые 10 мин) |
@@ -40,6 +41,15 @@
   анкета → тот же лид, `segment: "buyer"` и ответы кнопками в `wants`. Только id, ник, имя и ответы —
   телефон, почту, документы не слать. Отправка в `after()` — после ответа Telegram, таймаут 4 с,
   сбой — строка в лог. Без `AUTOPOST_LEADS_URL` или `AUTOPOST_API_KEY` — молча не шлёт.
+- Темы ядра (04.12.2026): autopost-core ведёт в той же группе темы «IG · @ник» (директ Instagram)
+  ТЕМ ЖЕ ботом, а вебхук у бота один — здесь. Поэтому ядру пересылается апдейт целиком
+  (`coreInbox.ts`, в `after()`, таймаут 15 с): сообщение в теме, где `getClientByTopic` не нашёл
+  клиента (кроме ботов, заметок «!»/«/» и служебных), и кнопка `ls:<лид>:<этап>` из группы —
+  ДО гейта `isAdmin`. На `ls:` отвечает ядро; KMotors — только если ядро апдейт не приняло
+  (всплывашка). Сообщение не дошло — заметка в тему «⚠️ Ядро не получило сообщение…». Чью тему
+  трогать, решает ядро (свои темы знает, повтор `update_id` пропускает), поэтому сбой базы
+  здесь безвреден. Адрес — `AUTOPOST_TELEGRAM_UPDATES_URL` или origin `AUTOPOST_LEADS_URL`, ключ —
+  `AUTOPOST_API_KEY`; без них — не шлёт, одна строка в лог.
 - Ссылку `tg://user` — только в тексте, не кнопкой (`BUTTON_USER_PRIVACY_RESTRICTED`
   роняет всё сообщение).
 
@@ -79,5 +89,8 @@
    `*/10 * * * *`.
 6. Лиды в CRM autopost-core (по желанию): в Coolify `AUTOPOST_LEADS_URL` — полный адрес
    `…/api/v1/leads` ядра, `AUTOPOST_API_KEY` — ключ API ядра.
+7. Темы директа Instagram из ядра: те же `AUTOPOST_LEADS_URL` и `AUTOPOST_API_KEY` — адрес приёма
+   апдейтов выводится сам (`<origin>/api/v1/telegram/updates`). Другой адрес — в
+   `AUTOPOST_TELEGRAM_UPDATES_URL` (по желанию, главнее вывода).
 
-Тесты — `tests/telegram/tgbot.spec.ts`.
+Тесты — `tests/telegram/tgbot.spec.ts`, пересылка в ядро — `tests/telegram/coreInbox.spec.ts`.
