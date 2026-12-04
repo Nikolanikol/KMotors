@@ -240,6 +240,33 @@ describe("вебхук: сообщения в группе менеджеров"
     expect(tgCalls()).toHaveLength(0);
   });
 
+  it("анонимный админ группы — в ядро уходит, как обычный менеджер", async () => {
+    await webhook(topicMessage({
+      from: { id: 1087968824, is_bot: true, first_name: "Group", username: "GroupAnonymousBot" },
+      sender_chat: { id: INBOX, type: "supergroup" },
+    }));
+    expect(coreCalls()).toHaveLength(1);
+  });
+
+  it("анонимный админ в теме клиента бота — сообщение уходит клиенту", async () => {
+    h.getClientByTopic.mockResolvedValue(botClient());
+    await webhook(topicMessage({
+      from: { id: 1087968824, is_bot: true, first_name: "Group", username: "GroupAnonymousBot" },
+      sender_chat: { id: INBOX, type: "supergroup" },
+    }));
+    expect(tgCalls("copyMessage")).toHaveLength(1);
+    expect(coreCalls()).toHaveLength(0);
+  });
+
+  it("от имени чужого канала — не менеджер, никуда", async () => {
+    await webhook(topicMessage({
+      from: { id: 136817688, is_bot: true, first_name: "Channel" },
+      sender_chat: { id: -1009999999999, type: "channel" },
+    }));
+    expect(h.getClientByTopic).not.toHaveBeenCalled();
+    expect(coreCalls()).toHaveLength(0);
+  });
+
   it("заметка «!» и сообщение вне темы — в ядро не уходят", async () => {
     await webhook(topicMessage({ text: "! клиент думает до пятницы" }));
     await webhook(topicMessage({ message_thread_id: undefined, is_topic_message: undefined }));
