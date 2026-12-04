@@ -11,6 +11,9 @@
 // бот откатывается на прежнее поведение: шлёт уведомления в чаты admins, а
 // менеджер пишет клиенту напрямую по ссылке tg://user. Сообщение клиента не
 // теряется ни в одной ветке — это главное требование.
+//
+// В той же группе ядро autopost-core ведёт темы «IG · @ник» (директ Instagram) тем же
+// ботом. Сообщения в темах, где нет клиента бота, уходят ядру — см. coreInbox.ts.
 
 import { SITE_URL } from "@/lib/site";
 import { telegramChatId, telegramChatIds } from "@/lib/telegramChats";
@@ -21,6 +24,7 @@ import {
 } from "./store";
 import { esc, labelOf, COUNTRIES, BUDGETS, TIMEFRAMES } from "./texts";
 import { sourceLabel } from "./source";
+import { forwardToCore, type TgUpdate } from "./coreInbox";
 
 const STATUS_LABEL: Record<BotStatus, string> = {
   new: "🆕 новая",
@@ -179,21 +183,38 @@ interface GroupMessage {
 // закреп, вступление в группу) сюда не попадают.
 const CONTENT_KEYS = ["text", "photo", "document", "video", "voice", "audio", "animation", "sticker", "video_note", "location", "contact"];
 
+// В темы ядра (директ Instagram) пересылаем ещё и то, что клиенту бота не копируем:
+// на опрос, кубик или место ядро само ответит в теме, что в директ такое не уходит.
+// Служебные сообщения не нужны ни боту, ни ядру.
+const CORE_CONTENT_KEYS = [...CONTENT_KEYS, "venue", "poll", "dice", "game", "story", "paid_media"];
+
 export function isInboxChat(chatId: number | undefined): boolean {
   const inbox = inboxChatId();
   return !!inbox && chatId !== undefined && String(chatId) === String(inbox);
 }
 
-/** Сообщение менеджера в теме → клиенту. */
-export async function handleInboxMessage(m: GroupMessage): Promise<void> {
+/**
+ * Сообщение менеджера в теме → клиенту. Тема не клиента бота — апдейт целиком
+ * уходит в ядро (`update` — как пришёл в вебхук, с update_id): там темы директа Instagram.
+ */
+export async function handleInboxMessage(m: GroupMessage, update: TgUpdate): Promise<void> {
   if (m.from?.is_bot) return;
   if (!m.is_topic_message || !m.message_thread_id) return;
-  if (!CONTENT_KEYS.some((k) => k in m)) return;
+  if (!CORE_CONTENT_KEYS.some((k) => k in m)) return;
   const body = (m.text ?? m.caption ?? "").trim();
+  // Заметка не уходит ни клиенту бота, ни в директ: ядро такие тоже пропускает, слать незачем.
   if (body.startsWith("!") || body.startsWith("/")) return;
 
   const c = await getClientByTopic(m.message_thread_id);
-  if (!c) return;
+  if (!c) {
+    // Не тема клиента бота — значит, тема ядра «IG · @ник» (или ручная): решает ядро.
+    // Сюда же попадает сбой базы (getClientByTopic вернул null) — пересылка безвредна,
+    // чужую тему ядро пропустит. До 04.12.2026 здесь был молчаливый return.
+    forwardToCore(update);
+    return;
+  }
+  // Опрос, кубик и прочее, чего клиенту бота не копируем, — как и раньше, пропускаем.
+  if (!CONTENT_KEYS.some((k) => k in m)) return;
 
   const r = await tg("copyMessage", { chat_id: c.chat_id, from_chat_id: m.chat.id, message_id: m.message_id });
   if (!r.ok) {
