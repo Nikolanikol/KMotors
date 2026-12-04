@@ -175,8 +175,20 @@ interface GroupMessage {
   text?: string;
   caption?: string;
   from?: { id: number; is_bot?: boolean; first_name?: string };
+  /** У анонимного админа — сама группа (from тогда — служебный бот GroupAnonymousBot). */
+  sender_chat?: { id: number };
+  /** Подпись анонимного админа, если включена. */
+  author_signature?: string;
   chat: { id: number };
   [k: string]: unknown;
+}
+
+/**
+ * Писал человек, а не бот. Анонимный админ группы («Оставаться анонимным») приходит
+ * от служебного бота GroupAnonymousBot с sender_chat = сама группа — это менеджер.
+ */
+export function isManagerMessage(m: Pick<GroupMessage, "from" | "sender_chat" | "chat">): boolean {
+  return !m.from?.is_bot || m.sender_chat?.id === m.chat.id;
 }
 
 // То, что имеет смысл переслать клиенту. Служебные сообщения (тема создана,
@@ -198,7 +210,7 @@ export function isInboxChat(chatId: number | undefined): boolean {
  * уходит в ядро (`update` — как пришёл в вебхук, с update_id): там темы директа Instagram.
  */
 export async function handleInboxMessage(m: GroupMessage, update: TgUpdate): Promise<void> {
-  if (m.from?.is_bot) return;
+  if (!isManagerMessage(m)) return;
   if (!m.is_topic_message || !m.message_thread_id) return;
   if (!CORE_CONTENT_KEYS.some((k) => k in m)) return;
   const body = (m.text ?? m.caption ?? "").trim();
@@ -226,7 +238,8 @@ export async function handleInboxMessage(m: GroupMessage, update: TgUpdate): Pro
     return;
   }
 
-  await afterManagerReply(c, body || "[вложение]", m.from?.first_name ?? null);
+  const anonymous = Boolean(m.from?.is_bot);
+  await afterManagerReply(c, body || "[вложение]", anonymous ? (m.author_signature ?? null) : (m.from?.first_name ?? null));
 }
 
 /** Общее для ответа из темы и отправки черновика: история, статус, снятие черновиков. */
