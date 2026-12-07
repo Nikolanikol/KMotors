@@ -10,7 +10,12 @@ import { getFx } from "@/lib/fx";
 import { catalogPageSize } from "@/utils/device";
 import { Search, WifiOff } from "lucide-react";
 import Link from "next/link";
+import { Fragment } from "react";
+import { VinCheckBanner } from "@/components/CrossSell/VinCheckBanner";
 import { pageHref, reachableTotalPages, resolvePage } from "@/lib/catalogPagination";
+
+/** После какой по счёту карточки встаёт баннер проверки по VIN (две колонки → после 2-го ряда). */
+const PROMO_AFTER = 4;
 
 type Messages = {
   empty: string; byNo: string; retry: string; failed: string; failedHint: string;
@@ -177,22 +182,28 @@ const CarsRow = async ({ searchParams, lang = "ru" }: { searchParams: CarSearchP
               Transmission: string;
               FuelType: string;
               Price: string;
-            }, index: number) => (
-              <CarCard
-                key={item.Id}
-                id={item.Id}
-                photo={item.Photos?.[0]?.location}
-                model={item.Model}
-                manufacture={item.Manufacturer}
-                year={item.Year}
-                mileage={item.Mileage}
-                transmission={item.Transmission}
-                fuel={item.FuelType}
-                price={item.Price}
-                krwToRub={rates.krwToRub}
-                krwToUsd={rates.krwToUsd}
-                priority={index < 2}
-              />
+            }, index: number, all: unknown[]) => (
+              <Fragment key={item.Id}>
+                <CarCard
+                  id={item.Id}
+                  photo={item.Photos?.[0]?.location}
+                  model={item.Model}
+                  manufacture={item.Manufacturer}
+                  year={item.Year}
+                  mileage={item.Mileage}
+                  transmission={item.Transmission}
+                  fuel={item.FuelType}
+                  price={item.Price}
+                  krwToRub={rates.krwToRub}
+                  krwToUsd={rates.krwToUsd}
+                  priority={index < 2}
+                />
+                {/* Кросс-промо проверки по VIN — на всю ширину сетки после первых
+                    рядов (после 4-й карточки; в короткой выдаче — в конце). */}
+                {index === Math.min(PROMO_AFTER, all.length) - 1 && (
+                  <VinCheckBanner lang={lang} placement="catalog_listing" className="col-span-full" />
+                )}
+              </Fragment>
             )
           )}
       </div>
