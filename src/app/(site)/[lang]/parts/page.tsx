@@ -161,7 +161,9 @@ export default async function PartsPage({ params }: Props) {
             раньше он занимал второй экран и уводил людей на чужой сайт раньше,
             чем они видели наш товар. С 07.12.2026 ведёт на проверку авто по VIN
             (каталог запчастей у партнёра закрыт, его адреса отвечают 410). */}
-        <VinCheckBanner lang={lang} placement="parts_below_catalog" className="mx-auto max-w-[1280px] px-4 mt-14 mb-4" />
+        <div className="mx-auto max-w-[1280px] px-4 mt-14 mb-4">
+          <VinCheckBanner lang={lang} placement="parts_below_catalog" />
+        </div>
         <About />
         <ContactForm />
       </div>
