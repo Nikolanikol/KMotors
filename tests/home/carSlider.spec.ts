@@ -8,6 +8,9 @@ const DIRECT = "https://api.encar.com/search/car/list/general?count=true&q=x";
 function hangingFetch() {
   return vi.fn((_url: string, init?: RequestInit) =>
     new Promise<Response>((_resolve, reject) => {
+      // Уже отменённый сигнал настоящий fetch отклоняет сразу (так приходит и
+      // запасной поход в прокси после таймаута прямого Encar в этих тестах).
+      if (init?.signal?.aborted) return reject(init.signal.reason);
       init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
     })
   );
@@ -66,6 +69,31 @@ describe("getCars", () => {
 
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 200 })));
     await expect(getCars(PROXY)).resolves.toEqual([]);
+  });
+
+  it("прямой Encar отдал страницу блокировки → тот же поиск через прокси, смещение 0", async () => {
+    const SLIDER = "https://api.encar.com/search/car/list/general?count=true&q=(And.Hidden.N.)&sr=%7CModifiedDate%7C%7C20";
+    const fetchMock = vi.fn(async (url: string) =>
+      url.startsWith("https://api.encar.com")
+        ? new Response("<html>has_been_cr_blocked</html>", { status: 404, headers: { "content-type": "text/html" } })
+        : new Response(JSON.stringify({ SearchResults: [{ Id: "7", Price: 1 }] }), { status: 200 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const cars = await getCars(SLIDER);
+
+    expect(cars.map((c) => c.Id)).toEqual(["7"]);
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "https://encar-proxy-main.onrender.com/api/catalog?count=true&q=(And.Hidden.N.)&sr=%7CModifiedDate%7C0%7C20"
+    );
+  });
+
+  it("прямой Encar ответил — в прокси не ходим", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ SearchResults: [] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getCars(DIRECT)).resolves.toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("исправный ответ: строки в Price/Mileage, одно фото, нет Photos — не падает", async () => {
