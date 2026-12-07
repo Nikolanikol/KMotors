@@ -1,36 +1,37 @@
 "use client";
 import { useCallback, useRef } from "react";
-import { useTranslation } from "react-i18next";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
+import { vinPromoCopy, vinPromoHref, type VinPromoPlacement } from "@/lib/vinCheckPromo";
 import { trackEvent } from "@/utils/gtag";
 import { clarityEvent } from "@/utils/clarity";
 
 /**
- * Кросс-промо второго магазина — caranalizer.com (б/у оптика с корейских
- * авторазборок). Обратная половина обмена: у них наверху уже стоит янтарная
- * полоса на kmotors.shop с utm_source=caranalizer&utm_medium=topbar.
- *
- * Стоит ПОЛОСОЙ ВО ВСЮ ШИРИНУ контейнера под хиро-контентом, а не карточкой
- * сбоку: хиро центрированный (бейдж, H1, поиск, статистика — всё по одной оси),
- * и блок, прижатый вправо, ломал композицию и не попадал ни на одну линию сетки.
+ * Кросс-промо второго магазина — caranalizer.com, проверка истории авто из Кореи
+ * по VIN. Обратная половина обмена: у них наверху стоит янтарная полоса на
+ * kmotors.shop. Два места: под каталогом запчастей (`parts_below_catalog`) и внутри
+ * выдачи каталога авто (`catalog_listing`, компактнее, на всю ширину сетки).
  *
  * Цвета — чужие, из палитры caranalizer; стили в globals.css (.cz-*).
- *
- * Показывается только на ru и en (решение владельца): витрина партнёра целиком
- * на русском и в рублях, для ka/ar клик мёртвый. Гейт стоит по i18n.language,
- * поэтому ключи заведены только в ru/en.
+ * Тексты и ссылки — `lib/vinCheckPromo.ts`: все локали сайта, без словаря.
  */
-
-const HREF =
-  "https://caranalizer.com/ru/zapchasti?utm_source=kaxis&utm_medium=parts_below_catalog&utm_campaign=cross";
 
 /** Системная настройка «меньше движения» — наклон и блик тогда не включаем. */
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function UsedPartsPromo({ className = "" }: { className?: string }) {
-  const { t, i18n } = useTranslation();
+export function VinCheckBanner({
+  lang,
+  placement,
+  className = "",
+}: {
+  lang: string;
+  placement: VinPromoPlacement;
+  className?: string;
+}) {
+  const copy = vinPromoCopy(lang);
+  const href = vinPromoHref(lang, placement);
+  const compact = placement === "catalog_listing";
 
   const cardRef = useRef<HTMLAnchorElement>(null);
   const glossRef = useRef<HTMLSpanElement>(null);
@@ -70,17 +71,15 @@ export function UsedPartsPromo({ className = "" }: { className?: string }) {
     if (gloss) gloss.style.background = "transparent";
   }, []);
 
-  if (i18n.language !== "ru" && i18n.language !== "en") return null;
-
   const onClick = () => {
-    trackEvent("cross_sell_click", { store: "caranalizer", placement: "parts_below_catalog" });
+    trackEvent("cross_sell_click", { store: "caranalizer", placement });
     clarityEvent("cross_sell_caranalizer");
   };
 
   return (
     <a
       ref={cardRef}
-      href={HREF}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       onClick={onClick}
@@ -104,7 +103,11 @@ export function UsedPartsPromo({ className = "" }: { className?: string }) {
         className="pointer-events-none absolute inset-0 z-20 rounded-2xl transition-[background] duration-200"
       />
 
-      <div className="relative flex flex-col gap-5 p-5 sm:gap-6 sm:p-7 lg:flex-row lg:items-center lg:gap-10">
+      <div
+        className={`relative flex flex-col gap-4 p-4 sm:p-6 lg:flex-row lg:items-center lg:gap-8 ${
+          compact ? "" : "sm:gap-6 sm:p-7 lg:gap-10"
+        }`}
+      >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
             {/* Подпись логотипа: у них «Car» синий, «analizer» светлый */}
@@ -113,46 +116,45 @@ export function UsedPartsPromo({ className = "" }: { className?: string }) {
               <span className="text-[#f8fafc]">analizer</span>
             </span>
             <span className="rounded-full border border-[#f59e0b]/50 bg-[#f59e0b]/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#fbbf24]">
-              {t("parts.crossSell.badge")}
+              {copy.badge}
             </span>
           </div>
 
-          <h2 className="mt-3 text-[17px] font-bold leading-snug text-[#f8fafc] sm:text-[26px] sm:leading-tight">
-            {t("parts.crossSell.title")}
+          <h2
+            className={`mt-3 font-bold leading-snug text-[#f8fafc] sm:leading-tight ${
+              compact ? "text-[17px] sm:text-[22px]" : "text-[17px] sm:text-[26px]"
+            }`}
+          >
+            {copy.title}
           </h2>
-          {/* На телефоне описание съедает пол-экрана до каталога — там баннер
-              держится на заголовке, фактах и кнопке */}
+          {/* На телефоне описание съедает пол-экрана — там баннер держится на
+              заголовке и кнопке */}
           <p className="mt-2 hidden max-w-[70ch] text-[13px] leading-relaxed text-[#94a3b8] sm:block sm:text-sm">
-            {t("parts.crossSell.text")}
+            {copy.text}
           </p>
 
-          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[12px] text-[#94a3b8]">
-            <Fact value="900+" label={t("parts.crossSell.factItems")} />
-            <Fact value="30" label={t("parts.crossSell.factBrands")} />
-            <Fact
-              value={t("parts.crossSell.factDelivery")}
-              label={t("parts.crossSell.factDeliveryNote")}
-            />
-          </div>
+          <ul
+            className={`mt-4 flex-col gap-1.5 text-[12px] text-[#94a3b8] sm:flex sm:flex-row sm:flex-wrap sm:gap-x-6 ${
+              compact ? "hidden" : "flex"
+            }`}
+          >
+            {copy.points.map((p) => (
+              <li key={p} className="flex items-start gap-1.5">
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#fbbf24]" aria-hidden="true" />
+                {p}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <div className="shrink-0 lg:w-[260px]">
+        <div className="shrink-0 lg:w-[240px]">
           <span className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[linear-gradient(135deg,#fbbf24_0%,#f59e0b_45%,#d97706_100%)] px-6 text-[15px] font-bold text-[#0b0f1a] shadow-[0_14px_30px_-14px_rgba(245,158,11,0.95)] transition-[filter,transform] group-hover:brightness-110">
-            {t("parts.crossSell.cta")}
+            {copy.cta}
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 rtl:rotate-180" />
           </span>
           <span className="mt-2 block text-center text-[11px] text-[#64748b]">caranalizer.com</span>
         </div>
       </div>
     </a>
-  );
-}
-
-function Fact({ value, label }: { value: string; label: string }) {
-  return (
-    <span className="flex items-baseline gap-1.5">
-      <span className="text-[14px] font-bold text-[#fbbf24]">{value}</span>
-      {label}
-    </span>
   );
 }

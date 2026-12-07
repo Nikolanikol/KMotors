@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import dynamic from "next/dynamic";
 import { Hero } from "@/app/parts/sections/Hero";
-import { UsedPartsPromo } from "@/app/parts/sections/UsedPartsPromo";
+import { VinCheckBanner } from "@/components/CrossSell/VinCheckBanner";
 import { unstable_cache } from "next/cache";
 import { createServerClient } from "@/lib/supabase";
 import { PartsTopLinks } from "@/app/parts/sections/PartsTopLinks";
@@ -157,11 +157,11 @@ export default async function PartsPage({ params }: Props) {
         <Hero partsCount={partsCount ?? undefined} />
         <PopularModels lang={lang} />
         <PartsCatalog />
-        {/* ⚠️ Баннер партнёра стоит ПОСЛЕ собственного каталога, а не в хиро.
-            Раньше он занимал второй экран — самое дорогое место страницы — и
-            уводил людей на чужой магазин раньше, чем они видели наш товар.
-            Обмен ссылками при этом сохранён, изменилось только место. */}
-        <UsedPartsPromo className="mx-auto max-w-[1280px] px-4 mt-14 mb-4" />
+        {/* ⚠️ Баннер партнёра стоит ПОСЛЕ собственного каталога, а не в хиро:
+            раньше он занимал второй экран и уводил людей на чужой сайт раньше,
+            чем они видели наш товар. С 07.12.2026 ведёт на проверку авто по VIN
+            (каталог запчастей у партнёра закрыт, его адреса отвечают 410). */}
+        <VinCheckBanner lang={lang} placement="parts_below_catalog" className="mx-auto max-w-[1280px] px-4 mt-14 mb-4" />
         <About />
         <ContactForm />
       </div>
