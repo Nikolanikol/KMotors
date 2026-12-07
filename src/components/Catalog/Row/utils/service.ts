@@ -1,6 +1,7 @@
 "use server";
 
 import { escapeEncarQuery } from "@/lib/encarQuery";
+import { isEncarBlockBody } from "@/lib/vehicleStatus";
 
 const isCarNoQuery = (query: string) => query.includes("Simple.keyword");
 
@@ -42,8 +43,14 @@ async function fetchJson(
     signal: AbortSignal.timeout(init.timeoutMs),
   });
   if (!res.ok) {
-    const err = new Error(`HTTP ${res.status}`) as Error & { status?: number };
+    const err = new Error(`HTTP ${res.status}`) as Error & { status?: number; blocked?: boolean };
     err.status = res.status;
+    // Блокировка Encar по IP сервера тоже приходит 404, но с HTML-страницей
+    // (has_been_cr_blocked). Без этого флага её не отличить от невалидного запроса.
+    if (res.status === 404) {
+      const body = await res.text().catch(() => "");
+      err.blocked = isEncarBlockBody(res.headers.get("content-type"), body);
+    }
     throw err;
   }
   return res.json();
@@ -70,9 +77,13 @@ export async function getCars(
       )
     );
   } catch (primaryError) {
-    // 404 от Encar = невалидный query (например, мусор в ?action=), а не сбой сети.
-    // Прокси на таком запросе тоже вернёт ошибку — не тратим второй раунд-трип.
-    if ((primaryError as { status?: number }).status === 404) return EMPTY;
+    // Честный 404 от Encar = невалидный query (например, мусор в ?action=), а не сбой
+    // сети. Прокси на таком запросе тоже вернёт ошибку — не тратим второй раунд-трип.
+    // ⚠️ 404 СО СТРАНИЦЕЙ БЛОКИРОВКИ — это Encar не пускает сервер, идём в прокси.
+    // Раньше любой 404 давал EMPTY: когда Encar закрыл IP сервера (найдено 07.12.2026),
+    // каталог молча показывал «Ничего не найдено» всем посетителям, хотя прокси отвечал.
+    const primary = primaryError as { status?: number; blocked?: boolean };
+    if (primary.status === 404 && !primary.blocked) return EMPTY;
 
     try {
       return normalize(

@@ -15,3 +15,21 @@
 export function escapeEncarQuery(query: string): string {
   return query.replace(/[+&#]/g, (ch) => encodeURIComponent(ch));
 }
+
+const ENCAR_SEARCH_RE = /^https:\/\/api\.encar\.com\/search\/car\/list\/(?:general|premium)\?/;
+const PROXY_CATALOG = "https://encar-proxy-main.onrender.com/api/catalog?";
+
+/**
+ * Тот же поиск, но через прокси на Render: запасной путь, когда Encar не пускает
+ * сервер. Не поисковый адрес Encar — `null`.
+ *
+ * ⚠️ Пустое смещение в `sr` (`|ModifiedDate||20`) Encar принимает, а прокси отвечает
+ * 400 «malformed sr parameter» — так записаны карусели модельных страниц
+ * (`src/data/model-pages.ts`). Подставляем 0.
+ */
+export function toProxyCatalogUrl(url: string): string | null {
+  if (!ENCAR_SEARCH_RE.test(url)) return null;
+  return url
+    .replace(ENCAR_SEARCH_RE, PROXY_CATALOG)
+    .replace(/([?&]sr=%7C[^&%]*%7C)(%7C)/i, (_, head: string, tail: string) => `${head}0${tail}`);
+}

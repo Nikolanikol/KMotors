@@ -1,4 +1,5 @@
 import type { ICar, ICarResponce } from "./dataType";
+import { toProxyCatalogUrl } from "@/lib/encarQuery";
 
 // Те же значения и приём, что в src/lib/vehicle.ts и Catalog/Row/utils/service.ts:
 // прямой Encar — 8 с, прокси на Render — 20 с (холодный старт ~20 с).
@@ -15,18 +16,14 @@ function timeoutFor(reqString: string): number {
   }
 }
 
-/**
- * Машины для карусели главной. НЕ бросает: таймаут, сеть, не-200 и битый JSON
- * дают [] — карусель тогда просто не рисуется. Различать «пусто» и «апстрим
- * лёг» здесь не нужно: кеширует результат только успешный ответ (res.ok).
- */
-export const getCars = async (reqString: string): Promise<ICar[]> => {
+/** Один источник. `null` — не ответил (таймаут, сеть, не-200, битый JSON). */
+async function fetchCars(reqString: string): Promise<ICar[] | null> {
   try {
     const res = await fetch(reqString, {
       next: { revalidate: 3600 },
       signal: AbortSignal.timeout(timeoutFor(reqString)),
     });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const data: ICarResponce = await res.json();
     // Normalize: direct Encar API returns numbers, proxy returns strings
     return (data.SearchResults ?? []).map((car) => ({
@@ -44,6 +41,23 @@ export const getCars = async (reqString: string): Promise<ICar[]> => {
       Photos: (car.Photos ?? []).slice(0, 1),
     }));
   } catch {
-    return [];
+    return null;
   }
+}
+
+/**
+ * Машины для карусели. НЕ бросает: если не ответил ни один источник — [],
+ * карусель тогда просто не рисуется. Различать «пусто» и «апстрим лёг» здесь не
+ * нужно: кеширует результат только успешный ответ (res.ok).
+ *
+ * ⚠️ Прямой адрес Encar (карусели модельных страниц, `sliderUrl`) не ответил —
+ * тот же поиск через прокси. Без этого, когда Encar закрывает IP сервера (404 со
+ * страницей блокировки, 07.12.2026), карусели «в наличии прямо сейчас» на модельных
+ * страницах пропадали целиком.
+ */
+export const getCars = async (reqString: string): Promise<ICar[]> => {
+  const direct = await fetchCars(reqString);
+  if (direct) return direct;
+  const proxy = toProxyCatalogUrl(reqString);
+  return (proxy && (await fetchCars(proxy))) || [];
 };
