@@ -1,5 +1,20 @@
 import { LANGS } from "@/lib/lang";
+import type { Metadata } from "next";
 import { SITE_URL } from "@/lib/site";
+
+/**
+ * Закрыть страницу ТОЛЬКО для Google: `<meta name="googlebot" content="noindex, follow">`.
+ * Bing читает `robots` и `bingbot`, этот тег для него не существует, поэтому для
+ * Bing и поиска ChatGPT (стоит на Bing) страница остаётся открытой. HTML один для
+ * всех — не клоакинг; тег нельзя подставлять по User-Agent.
+ *
+ * Зачем (решение владельца 09.12.2026, docs/seo-indexing/log.md): 27.09.2026 Google
+ * понизил сайт целиком (September 2026 spam update); официальная мера против
+ * scaled content abuse — «exclude it from Search». Bing сайт не понижал.
+ */
+export const GOOGLE_ONLY_NOINDEX: Metadata["robots"] = {
+  googleBot: { index: false, follow: true },
+};
 
 export interface AlternatesOptions {
   /**

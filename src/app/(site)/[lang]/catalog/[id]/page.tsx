@@ -18,7 +18,7 @@ import { getFx } from "@/lib/fx";
 import { carPriceKrw, convertedCarPrice, encarToKrw, formatCarKrw } from "@/lib/carPricing";
 import CarsDictionary from "@/components/I18nProvider/CarsDictionary";
 import CustomsDictionary from "@/components/I18nProvider/CustomsDictionary";
-import { makeAlternates } from "@/lib/seo";
+import { GOOGLE_ONLY_NOINDEX, makeAlternates } from "@/lib/seo";
 import { fetchVehicleData as fetchData, VehicleUpstreamError } from "@/lib/vehicle";
 import { isRenderableVehicle } from "@/lib/vehicleStatus";
 import { fetchVehicleRecord } from "@/lib/vehicleRecord";
@@ -119,7 +119,9 @@ export async function generateMetadata({
       title: `Авто из Кореи`,
       description:
         "Купить автомобиль из Южной Кореи. Доставка 3–6 недель. K-Axis.",
-      ...(upstreamDown ? {} : { robots: { index: false, follow: true } }),
+      // Авария апстрима: для всех, кроме Google, robots не трогаем (страница
+      // живая); для Google карточки машин закрыты всегда — см. GOOGLE_ONLY_NOINDEX.
+      robots: upstreamDown ? GOOGLE_ONLY_NOINDEX : { index: false, follow: true },
       openGraph: {
         title: "Авто из Кореи",
         description: "Купить автомобиль из Южной Кореи.",
@@ -278,6 +280,9 @@ export async function generateMetadata({
     // x-default = en: упор на английские адреса (решение владельца 27.11.2026).
     // Карта сайта выводит тот же `/en/catalog/<id>`.
     alternates: makeAlternates(lang, `/catalog/${id}`, { xDefault: "en" }),
+    // Карточки машин из фида Encar закрыты ТОЛЬКО для Google (решение владельца
+    // 09.12.2026): Bing и ChatGPT их видят. Подробнее — GOOGLE_ONLY_NOINDEX.
+    robots: GOOGLE_ONLY_NOINDEX,
   };
 }
 
