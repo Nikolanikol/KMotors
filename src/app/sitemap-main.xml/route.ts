@@ -1,6 +1,6 @@
 // app/sitemap-main.xml/route.ts
 import { NextResponse } from "next/server";
-import { MODEL_PAGES } from "@/data/model-pages";
+import { MODEL_PAGES, MODEL_PAGE_LANGS } from "@/data/model-pages";
 import { getIndexableCategorySlugs } from "@/lib/partsCategories";
 import { COUNTRIES, DEFAULT_COUNTRY } from "@/lib/customs/core/registry";
 import { hasCustomsDictionary } from "@/lib/customs/serverDict";
@@ -96,10 +96,11 @@ export async function GET() {
   // Model pages
   for (const model of MODEL_PAGES) {
     const modelPath = `models/${model.slug}`;
-    for (const lang of LANGS) {
+    // Только языки со своим текстом: ka/ar отдают noindex (models/[slug]/page.tsx).
+    for (const lang of MODEL_PAGE_LANGS) {
       const loc = buildUrl(lang, modelPath);
       urlBlocks.push(
-        `  <url>\n    <loc>${loc}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n${alternates(modelPath)}\n  </url>`
+        `  <url>\n    <loc>${loc}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n${alternates(modelPath, MODEL_PAGE_LANGS)}\n  </url>`
       );
     }
   }

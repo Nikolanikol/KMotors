@@ -50,6 +50,12 @@ export function modelCatalogAction(model: Pick<ModelData, "manufacturer" | "mode
   return `(And.Hidden.N._.(C.CarType.Y._.(C.Manufacturer.${model.manufacturer}._.ModelGroup.${model.modelKo}.)))`;
 }
 
+/**
+ * Языки, на которых у модельных страниц есть свой текст (content.ru / content.en).
+ * ka/ar показывают английский фолбэк — noindex, вне сайтмапа и hreflang.
+ */
+export const MODEL_PAGE_LANGS = ["ru", "en"] as const;
+
 export const MODEL_PAGES: ModelData[] = [
   {
     slug: "kia-sorento",

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import TrackingClient from "@/app/tracking/TrackingClient";
 import { isTrackingIndexed } from "@/lib/emsTracking";
 import { makeAlternates } from "@/lib/seo";
+import { LANGS } from "@/lib/lang";
 import SectionDictionary from "@/components/I18nProvider/SectionDictionary";
 import { SITE_URL } from "@/lib/site";
 const TRACKING_META: Record<string, { title: string; description: string }> = {
@@ -54,7 +55,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       // Картинку даёт [lang]/opengraph-image.tsx — заданный здесь images
       // перекрыл бы файловую конвенцию.
     },
-    alternates: makeAlternates(lang, "/tracking"),
+    // hreflang — только языки, где страница индексируется (ka/ar — noindex).
+    alternates: makeAlternates(lang, "/tracking", { langs: LANGS.filter(isTrackingIndexed) }),
   };
 }
 

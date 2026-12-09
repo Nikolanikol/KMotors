@@ -9,6 +9,7 @@ import {
 import { getFx } from "@/lib/fx";
 import { customsText, hasCustomsDictionary } from "@/lib/customs/serverDict";
 import { makeAlternates } from "@/lib/seo";
+import { LANGS } from "@/lib/lang";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -50,7 +51,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: title ?? "",
     description: description ?? "",
-    alternates: makeAlternates(lang, `/calculator/${country}`),
+    // hreflang — только языки со словарём: остальные отдают noindex.
+    alternates: makeAlternates(lang, `/calculator/${country}`, { langs: LANGS.filter(hasCustomsDictionary) }),
     // Страница без перевода состоит из сырых ключей — в индекс её пускать
     // нельзя. Условие снимется само, когда словарь языка заполнят.
     robots: translated ? undefined : { index: false, follow: true },

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
-import { MODEL_PAGES, getModelBySlug } from "@/data/model-pages";
+import { MODEL_PAGES, MODEL_PAGE_LANGS, getModelBySlug } from "@/data/model-pages";
 import CarSlider from "@/components/Home/CarSlider/CarSlider";
 import CarsDictionary from "@/components/I18nProvider/CarsDictionary";
 import { makeAlternates } from "@/lib/seo";
@@ -36,8 +36,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // получал русские описания под /ka/ и /ar/ (решение владельца 27.08.2026).
   const content = lang === "ru" ? model.content.ru : model.content.en;
 
+  // Своих текстов у ka/ar нет: их версия — дубль /en/ под чужим префиксом.
+  // noindex, canonical на /en/, hreflang — только ru и en (09.12.2026).
+  const translated = (MODEL_PAGE_LANGS as readonly string[]).includes(lang);
+  const alternates = makeAlternates(lang, `/models/${slug}`, { langs: MODEL_PAGE_LANGS });
+  if (!translated) alternates.canonical = `${SITE_URL}/en/models/${slug}`;
+
   return {
     title: content.title,
+    ...(!translated && { robots: { index: false, follow: true } }),
     description: content.subtitle,
     openGraph: {
       title: content.title,
@@ -46,7 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       images: [{ url: `${SITE_URL}${model.coverImage}`, alt: content.title }],
       type: "website",
     },
-    alternates: makeAlternates(lang, `/models/${slug}`),
+    alternates,
   };
 }
 
