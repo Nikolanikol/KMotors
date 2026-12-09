@@ -3,8 +3,11 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import dynamic from "next/dynamic";
-const ReactMarkdown = dynamic(() => import("react-markdown"), { ssr: false });
+// Текст статьи рисуется на сервере. До 09.12.2026 здесь был
+// dynamic(..., { ssr: false }): в HTML уходили только заголовок и анонс, а статья
+// появлялась после выполнения JS — Bingbot, Яндекс и ИИ-краулеры (без JS) видели
+// все 78 статей пустыми.
+import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Link from "next/link";
 import { BlogPost } from "@/types/blog";

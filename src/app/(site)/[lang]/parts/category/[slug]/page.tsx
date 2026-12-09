@@ -4,7 +4,8 @@ import Link from "next/link";
 import { createServerClient } from "@/lib/supabase";
 import { withCleanImage } from "@/lib/partImage";
 import { getFx } from "@/lib/fx";
-import { makeAlternates } from "@/lib/seo";
+import { GOOGLE_ONLY_NOINDEX, makeAlternates } from "@/lib/seo";
+import { isGoogleOpenLang } from "@/lib/googleDemand";
 import {
   getPartsCategories,
   getCategoryCount,
@@ -166,7 +167,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     // за пиксельный бюджет выдачи (68 символов против 59 без него).
     title: { absolute: page > 1 ? `${copy.title} — ${page}` : copy.title },
     description: copy.desc,
-    ...(noindex && { robots: { index: false, follow: true } }),
+    // ka/ar переведены частично — для Google закрыты (только meta googlebot),
+    // Bing видит все языки.
+    robots: noindex
+      ? { index: false, follow: true }
+      : isGoogleOpenLang(lang)
+        ? undefined
+        : GOOGLE_ONLY_NOINDEX,
     alternates: makeAlternates(lang, path),
     openGraph: { title: copy.title, description: copy.desc, url: `${SITE_URL}/${lang}${path}`, type: "website" },
   };

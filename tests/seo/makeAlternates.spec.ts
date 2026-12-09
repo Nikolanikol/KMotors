@@ -25,4 +25,21 @@ describe("makeAlternates", () => {
   it("opts без xDefault не ломает умолчание", () => {
     expect(makeAlternates("ka", "/x", {}).languages["x-default"]).toBe(`${SITE_URL}/ru/x`);
   });
+
+  it("langs: hreflang только для переданных языков, canonical не трогается", () => {
+    const a = makeAlternates("en", "/blog/x", { langs: ["ru", "en"] });
+    expect(Object.keys(a.languages).sort()).toEqual(["en", "ru", "x-default"]);
+    expect(a.languages["x-default"]).toBe(`${SITE_URL}/ru/blog/x`);
+    expect(a.canonical).toBe(`${SITE_URL}/en/blog/x`);
+  });
+
+  it("langs без языка x-default: x-default указывает на первый язык списка", () => {
+    const a = makeAlternates("en", "/x", { langs: ["en"] });
+    expect(Object.keys(a.languages).sort()).toEqual(["en", "x-default"]);
+    expect(a.languages["x-default"]).toBe(`${SITE_URL}/en/x`);
+  });
+
+  it("пустой langs равен умолчанию", () => {
+    expect(makeAlternates("ru", "/x", { langs: [] })).toEqual(makeAlternates("ru", "/x"));
+  });
 });

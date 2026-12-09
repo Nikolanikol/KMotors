@@ -15,6 +15,7 @@ import type {
 } from "@/app/parts/sections/ProductDetailClient";
 import type { Product } from "@/app/parts/sections/PartsCatalogClient";
 import { makeAlternates } from "@/lib/seo";
+import { googleDemandRobots } from "@/lib/googleDemand";
 import SectionDictionary from "@/components/I18nProvider/SectionDictionary";
 import { SITE_URL } from "@/lib/site";
 import { getServerT } from "@/lib/serverT";
@@ -512,15 +513,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
   // Canonical всегда указывает на чистый URL по артикулу — независимо от того,
   // по какому slug-варианту открыли страницу
-  const canonicalSlug = encodeURIComponent(generatePartSlug(p.part_number, null, "ru", p.id));
+  const canonicalRaw = generatePartSlug(p.part_number, null, "ru", p.id);
+  const canonicalSlug = encodeURIComponent(canonicalRaw);
+  // Деталь без цены («по запросу») в индекс не идёт ни у кого: без цены карточка
+  // не отвечает на запрос, а Offer без price невалиден для rich results.
+  // Деталь с ценой открыта для Google, только если её адрес сам приносил клики
+  // из Google (src/data/google-demand.ts); Bing видит все.
+  const robots: Metadata["robots"] | undefined = !priced
+    ? { index: false, follow: true }
+    : googleDemandRobots("parts", lang, canonicalRaw);
   return {
     // absolute — глушит суффикс "| K-Axis" из шаблона в layout.tsx,
     // освобождая 9 символов пиксельного бюджета под название детали.
     title: { absolute: title },
     description,
-    // Деталь без цены («по запросу») в индекс не идёт: без цены карточка не
-    // отвечает на запрос, а Offer без price невалиден для rich results.
-    ...(!priced && { robots: { index: false, follow: true } }),
+    ...(robots && { robots }),
     openGraph: {
       title,
       description,

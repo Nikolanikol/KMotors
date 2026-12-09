@@ -71,8 +71,8 @@ export interface SitemapCar {
 }
 
 // Id у Encar — число. В XML кладём только его: всё остальное — мусор из таблицы,
-// а в <loc> он попал бы без экранирования.
-const ID_RE = /^\d{6,10}$/;
+// а в <loc> он попал бы без экранирования. Тот же фильтр — у сайтмапа Google (googleSitemap.ts).
+export const ENCAR_ID_RE = /^\d{6,10}$/;
 
 /** Сколько файлов нужно на `count` машин (потолок учитывается здесь же). */
 export function sitemapFileCount(count: number): number {
@@ -138,7 +138,7 @@ export function carLastmod(car: SitemapCar): string {
 
 /** Две записи <url> на машину: /en/, затем /ru/. Мусорный id — пустая строка. */
 export function carUrlBlocks(car: SitemapCar): string[] {
-  if (!ID_RE.test(String(car.encar_id))) return [];
+  if (!ENCAR_ID_RE.test(String(car.encar_id))) return [];
   const lastmod = carLastmod(car);
   const alternates = carAlternates(car.encar_id);
   return CATALOG_SITEMAP_LOC_LANGS.map(

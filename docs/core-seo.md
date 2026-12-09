@@ -150,9 +150,30 @@
 - Пустой пул и остаток `<= LOW_POOL_THRESHOLD` шлют уведомление в Telegram.
 - Статусы `blog_topics`: `pending` / `generated` / `skipped` / `failed`.
 
+### Google видит только страницы со спросом (09.12.2026)
+
+27.09.2026 Google понизил сайт целиком (September 2026 spam update), Bing — нет. Решение
+владельца: Google получает урезанный сайт, Bing — полный.
+
+- **Список спроса** — `src/data/google-demand.ts`: адреса, которые сами приносили клики
+  из Google (GSC, 16 месяцев, ≥1 клик, Корея вычтена, `/ko/` засчитан как `/en/`).
+  Только ru и en. Ключи: запчасть — канонический slug, машина — id Encar, подбор —
+  `brand/slug`. Обновлять раз в неделю тем же срезом GSC.
+- **Правило** — `src/lib/googleDemand.ts`. Карточка запчасти, машины и подбор вне списка
+  получают `GOOGLE_ONLY_NOINDEX` (`<meta name="googlebot" content="noindex, follow">`).
+  Категории запчастей на ka/ar закрыты для Google целиком. Bing и поиск ChatGPT
+  этот тег не читают и видят всё. HTML один для всех, по User-Agent ничего не подменять.
+- **Два индекса.** `/sitemap.xml` (robots.txt, Search Console) — только Google-файлы со
+  спросом: `sitemap-google-main.xml`, `sitemap-blog.xml`, `sitemap-google-fitment.xml`,
+  `sitemap-google-parts.xml`, `sitemap-google-cars.xml` (машина — только живая).
+  `/sitemap-full.xml` — полный набор, подан только в Bing Webmaster и Яндекс.Вебмастер.
+- Причины закрыть страницу для всех (нет цены, продана, тонкая) главнее спроса.
+
 ### Сайтмапы — краул-бюджет делится между авто и запчастями, и это не поровну
 
-Мастер-индекс `src/app/sitemap.xml/route.ts` собирает: `sitemap-main.xml` (статические
+Ниже — полный индекс (`/sitemap-full.xml`, для Bing). Индекс Google см. раздел выше.
+
+Мастер-индекс собирает: `sitemap-main.xml` (статические
 страницы × 4 языка + модельные + индексируемые категории запчастей), `sitemap-blog.xml`
 (только ru+en, остальные языки noindex), `sitemap-fitment.xml` (поколения с
 `parts_count >= 10`), затем `sitemap-parts/1..N` (по 1 000 товаров) и

@@ -7,6 +7,7 @@ import { BlogPost } from "@/types/blog";
 import { makeAlternates } from "@/lib/seo";
 import { LANGS } from "@/lib/lang";
 import { SITE_URL } from "@/lib/site";
+import { blogIndexableLangs, blogShownLang } from "@/lib/blogLangs";
 
 export const revalidate = 3600;
 
@@ -37,7 +38,7 @@ interface PageProps {
 // 404 (иначе заглушка клиента отдаёт 200 и поисковик копит мягкие 404), второе —
 // прежний фолбэк: страница рендерится без поста, клиент догружает его сам.
 type PostLookup =
-  | { state: "found"; post: BlogPost }
+  | { state: "found"; post: BlogPost; indexableLangs: string[]; shownLang: string }
   | { state: "missing" }
   | { state: "failed" };
 
@@ -68,7 +69,12 @@ async function fetchPost(slug: string, lang: string): Promise<PostLookup> {
       excerpt: data[`excerpt_${lang}`] || data.excerpt_en || data.excerpt_ru || "",
       content: data[`content_${lang}`] || data.content_en || data.content_ru || "",
     };
-    return { state: "found", post };
+    return {
+      state: "found",
+      post,
+      indexableLangs: blogIndexableLangs(data),
+      shownLang: blogShownLang(data, lang),
+    };
   } catch (e) {
     console.error(`[blog] не удалось прочитать пост ${slug}:`, e);
     return { state: "failed" };
@@ -82,13 +88,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (lookup.state !== "found") {
     return { title: "Post not found", robots: { index: false, follow: false } };
   }
-  const post = lookup.post;
+  const { post, indexableLangs, shownLang } = lookup;
 
-  // Индексируем основные языки (ru, en). ka/ar/ko — noindex до наполнения
-  // переводов (Фаза 4); каждый язык self-canonical + hreflang через makeAlternates.
-  const INDEXABLE = ["ru", "en"];
-  const isIndexable = INDEXABLE.includes(lang);
+  // Индексируем ru и en, и только там, где у статьи есть СВОЙ текст
+  // (src/lib/blogLangs.ts). Версия без перевода показывает чужой текст: noindex и
+  // canonical на версию, чей текст показан; hreflang — только реальные переводы.
+  const isIndexable = indexableLangs.includes(lang);
   const selfUrl = `${SITE_URL}/${lang}/blog/${slug}`;
+  const alternates = makeAlternates(lang, `/blog/${slug}`, { langs: indexableLangs });
+  if (!isIndexable) {
+    alternates.canonical = `${SITE_URL}/${shownLang}/blog/${slug}`;
+  }
 
   return {
     title: `${post.title}`,
@@ -111,7 +121,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       description: post.excerpt || post.title,
       images: post.cover_url ? [post.cover_url] : undefined,
     },
-    alternates: makeAlternates(lang, `/blog/${slug}`),
+    alternates,
   };
 }
 
