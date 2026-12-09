@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase";
 import { SITE_URL } from "@/lib/site";
+import { makeAlternates } from "@/lib/seo";
+import { blogIndexableLangs } from "@/lib/blogLangs";
 
 export const revalidate = 3600;
 
@@ -13,7 +15,7 @@ export async function GET() {
     const supabase = createServerClient();
     const { data: posts } = await supabase
       .from("blog_posts")
-      .select("slug, published_at, tags")
+      .select("slug, published_at, title_ru, title_en, content_ru, content_en")
       .eq("published", true)
       .order("published_at", { ascending: false });
 
@@ -25,19 +27,21 @@ export async function GET() {
 
     const urlBlocks: string[] = [];
 
-    // Индексируемые языки блога (ru + en). ka/ar/ko — noindex, в карту не кладём.
-    const INDEXABLE = ["ru", "en"];
+    // Языки статьи — по тому же правилу, что на странице (src/lib/blogLangs.ts):
+    // только ru/en и только со своим текстом. Версия без перевода отдаёт noindex,
+    // в карту её не кладём; hreflang — те же языки, что у страницы.
     for (const post of posts) {
-      const lastmod = post.published_at || new Date().toISOString();
-      const alts =
-        INDEXABLE.map(
-          (l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${SITE_URL}/${l}/blog/${post.slug}"/>`
-        ).join("\n") +
-        `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/ru/blog/${post.slug}"/>`;
-      for (const lang of INDEXABLE) {
+      const langs = blogIndexableLangs(post);
+      if (langs.length === 0) continue;
+      const { languages } = makeAlternates(langs[0], `/blog/${post.slug}`, { langs });
+      const alts = Object.entries(languages)
+        .map(([l, href]) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${href}"/>`)
+        .join("\n");
+      // Без даты публикации lastmod не пишем: «сейчас» в lastmod — ложный сигнал.
+      const lastmod = post.published_at ? `\n    <lastmod>${post.published_at}</lastmod>` : "";
+      for (const lang of langs) {
         urlBlocks.push(`  <url>
-    <loc>${SITE_URL}/${lang}/blog/${post.slug}</loc>
-    <lastmod>${lastmod}</lastmod>
+    <loc>${SITE_URL}/${lang}/blog/${post.slug}</loc>${lastmod}
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
 ${alts}

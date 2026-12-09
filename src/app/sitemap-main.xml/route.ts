@@ -24,7 +24,9 @@ interface PageConfig {
 const PAGES: PageConfig[] = [
   { path: "",        priority: 1.0, changefreq: "weekly"  },
   { path: "catalog", priority: 0.9, changefreq: "weekly"  },
-  { path: "blog",    priority: 0.8, changefreq: "daily"   },
+  // Хаб блога индексируется только на ru: остальные языки отдают noindex и
+  // canonical на /ru/blog (blog/page.tsx) — в сайтмапе им не место.
+  { path: "blog",    priority: 0.8, changefreq: "daily", langFilter: (lang) => lang === "ru" },
   { path: "parts",   priority: 0.8, changefreq: "weekly"  },
   // Хаб калькулятора живёт по тому же правилу, что и страницы стран ниже:
   // без словаря страница отдаётся с noindex, значит и в сайтмапе её нет.
@@ -55,7 +57,9 @@ function alternates(path: string, langs: readonly string[] = LANGS) {
 }
 
 export async function GET() {
-  const now = new Date().toISOString();
+  // lastmod здесь не пишем: настоящей даты изменения у этих страниц нет, а «время
+  // запроса» (было до 09.12.2026) поисковики распознают как ложный сигнал и
+  // перестают доверять lastmod всего сайтмапа.
 
   // Generate one <url> block per page × language
   const urlBlocks: string[] = [];
@@ -65,7 +69,7 @@ export async function GET() {
     for (const lang of langs) {
       const loc = buildUrl(lang, page.path);
       urlBlocks.push(
-        `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${now}</lastmod>\n    <changefreq>${page.changefreq}</changefreq>\n    <priority>${page.priority}</priority>\n${alternates(page.path, langs)}\n  </url>`
+        `  <url>\n    <loc>${loc}</loc>\n    <changefreq>${page.changefreq}</changefreq>\n    <priority>${page.priority}</priority>\n${alternates(page.path, langs)}\n  </url>`
       );
     }
   }
@@ -84,7 +88,7 @@ export async function GET() {
     for (const lang of customsLangs) {
       const loc = buildUrl(lang, countryPath);
       urlBlocks.push(
-        `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${now}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n${alternates(countryPath, customsLangs)}\n  </url>`
+        `  <url>\n    <loc>${loc}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n${alternates(countryPath, customsLangs)}\n  </url>`
       );
     }
   }
@@ -95,7 +99,7 @@ export async function GET() {
     for (const lang of LANGS) {
       const loc = buildUrl(lang, modelPath);
       urlBlocks.push(
-        `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${now}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n${alternates(modelPath)}\n  </url>`
+        `  <url>\n    <loc>${loc}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n${alternates(modelPath)}\n  </url>`
       );
     }
   }
@@ -114,7 +118,7 @@ export async function GET() {
     for (const lang of LANGS) {
       const loc = buildUrl(lang, catPath);
       urlBlocks.push(
-        `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${now}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n${alternates(catPath)}\n  </url>`
+        `  <url>\n    <loc>${loc}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n${alternates(catPath)}\n  </url>`
       );
     }
   }
