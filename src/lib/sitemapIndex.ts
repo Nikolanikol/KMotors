@@ -3,13 +3,23 @@
 // Зачем два (решение владельца 09.12.2026, docs/seo-indexing/log.md): Google
 // 27.09.2026 понизил сайт целиком (September 2026 spam update), Bing — нет, и
 // поиск ChatGPT, живой канал заявок, стоит на индексе Bing. Google получает
-// урезанный набор, Bing — всё.
+// только страницы со спросом, Bing — всё.
 //
 // - /sitemap.xml      — для Google: указан в robots.txt и в Search Console.
-//                       Без каталога машин (карточки машин для Google закрыты).
+//                       Ровно пять файлов (GOOGLE_SITEMAPS), базу индекс не трогает:
+//                         sitemap-google-main.xml    — разделы, калькуляторы, модели;
+//                                                      категории запчастей только ru/en
+//                         sitemap-blog.xml           — блог (общий с Bing)
+//                         sitemap-google-fitment.xml ┐ только адреса из списка спроса
+//                         sitemap-google-parts.xml   │ (src/data/google-demand.ts),
+//                         sitemap-google-cars.xml    ┘ и только открытые сейчас
+//                       Карточки вне списка закрыты для Google (googlebot noindex,
+//                       src/lib/googleDemand.ts), в его карте им не место.
 // - /sitemap-full.xml — для Bing: отправлен только в Bing Webmaster, в robots.txt
-//                       его нет. Bing читает и robots.txt, и этот файл — вместе
-//                       выходит полный набор.
+//                       его нет. Полный набор: sitemap-main, блог, fitment, все
+//                       страницы sitemap-parts/N и sitemap-catalog/N. Bing читает и
+//                       robots.txt (→ /sitemap.xml); Google-файлы ему не мешают:
+//                       в них те же страницы, что и в полном наборе, только меньше.
 import { createServerClient } from "@/lib/supabase";
 import {
   CATALOG_SITEMAP_PAGE_SIZE,
@@ -47,13 +57,20 @@ async function catalogPageCount(): Promise<number> {
     : sitemapFileCount(catalogCount);
 }
 
+/** Индекс для Google — постоянный список, без счётчиков из базы. */
+export const GOOGLE_SITEMAPS = [
+  "/sitemap-google-main.xml",
+  "/sitemap-blog.xml",
+  "/sitemap-google-fitment.xml",
+  "/sitemap-google-parts.xml",
+  "/sitemap-google-cars.xml",
+] as const;
+
 /** Адреса дочерних сайтмапов для своей аудитории. */
 export async function sitemapIndexLocs(audience: SitemapAudience): Promise<string[]> {
-  const withCatalog = audience === "full";
-  const [partsCount, catalogPages] = await Promise.all([
-    fetchPartsCount(),
-    withCatalog ? catalogPageCount() : Promise.resolve(0),
-  ]);
+  if (audience === "google") return GOOGLE_SITEMAPS.map((path) => `${SITE_URL}${path}`);
+
+  const [partsCount, catalogPages] = await Promise.all([fetchPartsCount(), catalogPageCount()]);
   const partsPages = Math.ceil(partsCount / PARTS_PAGE_SIZE) || 49;
 
   return [

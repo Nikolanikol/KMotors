@@ -11,6 +11,9 @@ import { SITE_URL } from "@/lib/site";
  * Зачем (решение владельца 09.12.2026, docs/seo-indexing/log.md): 27.09.2026 Google
  * понизил сайт целиком (September 2026 spam update); официальная мера против
  * scaled content abuse — «exclude it from Search». Bing сайт не понижал.
+ *
+ * Кому открыт Google — src/lib/googleDemand.ts (карточки и подборы со спросом,
+ * категории только ru/en).
  */
 export const GOOGLE_ONLY_NOINDEX: Metadata["robots"] = {
   googleBot: { index: false, follow: true },

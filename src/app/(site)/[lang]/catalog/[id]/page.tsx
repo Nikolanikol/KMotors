@@ -18,7 +18,8 @@ import { getFx } from "@/lib/fx";
 import { carPriceKrw, convertedCarPrice, encarToKrw, formatCarKrw } from "@/lib/carPricing";
 import CarsDictionary from "@/components/I18nProvider/CarsDictionary";
 import CustomsDictionary from "@/components/I18nProvider/CustomsDictionary";
-import { GOOGLE_ONLY_NOINDEX, makeAlternates } from "@/lib/seo";
+import { makeAlternates } from "@/lib/seo";
+import { googleDemandRobots } from "@/lib/googleDemand";
 import { fetchVehicleData as fetchData, VehicleUpstreamError } from "@/lib/vehicle";
 import { isRenderableVehicle } from "@/lib/vehicleStatus";
 import { fetchVehicleRecord } from "@/lib/vehicleRecord";
@@ -119,9 +120,11 @@ export async function generateMetadata({
       title: `Авто из Кореи`,
       description:
         "Купить автомобиль из Южной Кореи. Доставка 3–6 недель. K-Axis.",
-      // Авария апстрима: для всех, кроме Google, robots не трогаем (страница
-      // живая); для Google карточки машин закрыты всегда — см. GOOGLE_ONLY_NOINDEX.
-      robots: upstreamDown ? GOOGLE_ONLY_NOINDEX : { index: false, follow: true },
+      // Авария апстрима: страница живая, robots — как у живой карточки (для
+      // Google открыта только при спросе, для остальных открыта).
+      robots: upstreamDown
+        ? googleDemandRobots("cars", lang, id)
+        : { index: false, follow: true },
       openGraph: {
         title: "Авто из Кореи",
         description: "Купить автомобиль из Южной Кореи.",
@@ -258,6 +261,7 @@ export async function generateMetadata({
   const ogImage = sortedPhotos[0]?.path
     ? `https://ci.encar.com${sortedPhotos[0].path}?impolicy=heightRate&rh=630&cw=1200&ch=630&cg=Center`
     : undefined;
+  const googleRobots = googleDemandRobots("cars", lang, id);
 
   return {
     // absolute — гасим глобальный шаблон «%s | K-Axis»: суффикс съедает ~9
@@ -280,9 +284,10 @@ export async function generateMetadata({
     // x-default = en: упор на английские адреса (решение владельца 27.11.2026).
     // Карта сайта выводит тот же `/en/catalog/<id>`.
     alternates: makeAlternates(lang, `/catalog/${id}`, { xDefault: "en" }),
-    // Карточки машин из фида Encar закрыты ТОЛЬКО для Google (решение владельца
-    // 09.12.2026): Bing и ChatGPT их видят. Подробнее — GOOGLE_ONLY_NOINDEX.
-    robots: GOOGLE_ONLY_NOINDEX,
+    // Для Google карточка открыта, только если её адрес сам приносил клики из
+    // Google (src/data/google-demand.ts, решение владельца 09.12.2026); остальные
+    // закрыты ТОЛЬКО для Google — Bing и ChatGPT видят все.
+    ...(googleRobots && { robots: googleRobots }),
   };
 }
 

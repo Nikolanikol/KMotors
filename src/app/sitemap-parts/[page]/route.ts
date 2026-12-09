@@ -6,6 +6,7 @@ import { generatePartSlug } from "@/utils/partSlug";
 import { SITE_URL } from "@/lib/site";
 import { LANGS } from "@/lib/lang";
 import { getPartContentDates } from "@/lib/partContent";
+import { partLastmod, xmlEscape } from "@/lib/sitemapXml";
 
 export const revalidate = 86400; // refresh daily
 
@@ -14,16 +15,6 @@ const PAGE_SIZE = 1_000; // Supabase limit is 1000 rows per request
 const EMPTY_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml"></urlset>`;
-
-/** Экранирование текста для XML: амперсанд, угловые скобки и кавычки в <loc>/<href> ломают весь файл. */
-function xmlEscape(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
 
 // Slug канонический (только артикул) — одинаковый для всех языков.
 // Сегмент уже закодирован (encodeURIComponent) и экранирован под XML снаружи.
@@ -163,13 +154,11 @@ export async function GET(
         seen.add(rawSlug);
 
         // Без даты lastmod не пишем: «сегодня» вместо неизвестной даты — ложный сигнал.
-        const scrapedDate = product.scraped_at
-          ? new Date(product.scraped_at).toISOString().slice(0, 10)
-          : undefined;
-        const contentDate = product.part_number ? contentDates[product.part_number] : undefined;
-        // ISO-даты YYYY-MM-DD сравниваются как строки
-        const lastmod =
-          contentDate && (!scrapedDate || contentDate > scrapedDate) ? contentDate : scrapedDate;
+        // Правило общее с сайтмапом Google (sitemap-google-parts.xml) — src/lib/sitemapXml.ts.
+        const lastmod = partLastmod(
+          product.scraped_at,
+          product.part_number ? contentDates[product.part_number] : undefined
+        );
         const lastmodTag = lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : "";
 
         const slug = xmlEscape(encodeURIComponent(rawSlug));

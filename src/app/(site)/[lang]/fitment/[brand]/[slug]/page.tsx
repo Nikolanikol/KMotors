@@ -6,6 +6,7 @@ import { createServerClient } from "@/lib/supabase";
 import { withCleanImage } from "@/lib/partImage";
 import { getFx } from "@/lib/fx";
 import { makeAlternates } from "@/lib/seo";
+import { googleDemandRobots } from "@/lib/googleDemand";
 import { FitmentProductsGrid } from "@/app/parts/sections/FitmentProductsGrid";
 import type { Product } from "@/app/parts/sections/PartsCatalogClient";
 import SectionDictionary from "@/components/I18nProvider/SectionDictionary";
@@ -158,7 +159,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     // layout.tsx дописывал второй суффикс: "… | K-Axis — 2 | K-Axis".
     title: { absolute: page > 1 ? `${copy.title} — ${page}` : copy.title },
     description: copy.desc,
-    ...(v.parts_count < GEN_MIN_PARTS && { robots: { index: false, follow: true } }),
+    // Тонкое поколение закрыто для всех; остальные открыты для Google, только
+    // если подбор сам приносил клики из Google (src/data/google-demand.ts).
+    robots:
+      v.parts_count < GEN_MIN_PARTS
+        ? { index: false, follow: true }
+        : googleDemandRobots("fitment", lang, `${brand}/${slug}`),
     alternates: makeAlternates(lang, path),
     openGraph: { title: copy.title, description: copy.desc, url: `${SITE_URL}/${lang}${path}`, type: "website" },
   };
