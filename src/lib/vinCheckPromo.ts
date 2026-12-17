@@ -7,9 +7,11 @@
  * ⚠️ Источник страховых данных не называем (ни организацию, ни сервис) — решение
  * владельца caranalizer. «Корейская страховая история» — можно. Срок готовности отчёта
  * не обещаем. Цена — $6 за VIN, языки отчёта — русский и английский.
+ * Бесплатная проверка после входа с 13.12.2026 — реестр экспорта и полная гибель;
+ * затопление есть только в полном отчёте, в бесплатном пункте его не обещать.
  */
 
-export type VinPromoPlacement = "parts_below_catalog" | "catalog_listing";
+export type VinPromoPlacement = "parts_below_catalog" | "catalog_listing" | "home_partners";
 
 export interface VinPromoCopy {
   badge: string;
@@ -26,7 +28,7 @@ const COPY: Record<string, VinPromoCopy> = {
     text: "Корейская страховая история: аварии, ремонты, затопление, полная гибель, пробег и смены владельцев. Введите 17-значный VIN — марка, страна завода и модельный год появятся сразу.",
     points: [
       "Бесплатно сразу: марка, завод, год",
-      "После бесплатного входа: реестр экспорта с пробегом, затопление и полная гибель",
+      "После бесплатного входа: реестр экспорта с пробегом и проверка на полную гибель",
       "Полный отчёт — $6 за VIN, на русском или английском",
     ],
     cta: "Проверить VIN",
@@ -37,7 +39,7 @@ const COPY: Record<string, VinPromoCopy> = {
     text: "Korean insurance history: accidents, repairs, flood damage, total loss, mileage and ownership changes. Enter the 17-character VIN — make, factory country and model year show instantly.",
     points: [
       "Free instantly: make, factory country, model year",
-      "After a free sign-in: export registry with mileage, flood damage and total loss",
+      "After a free sign-in: export registry with mileage and a total-loss check",
       "Full report — $6 per VIN, in English or Russian",
     ],
     cta: "Check a VIN",
@@ -48,7 +50,7 @@ const COPY: Record<string, VinPromoCopy> = {
     text: "კორეული სადაზღვევო ისტორია: ავარიები, რემონტი, დატბორვა, სრული განადგურება, გარბენი და მფლობელის ცვლილებები. შეიყვანეთ 17-სიმბოლოიანი VIN — მარკა, ქარხნის ქვეყანა და გამოშვების მოდელური წელი მაშინვე გამოჩნდება.",
     points: [
       "უფასოდ და მაშინვე: მარკა, ქარხანა, წელი",
-      "უფასო შესვლის შემდეგ: ექსპორტის რეესტრი გარბენით, დატბორვა და სრული განადგურება",
+      "უფასო შესვლის შემდეგ: ექსპორტის რეესტრი გარბენით და სრული განადგურება",
       "სრული ანგარიში — $6 თითო VIN-ზე, ინგლისურად ან რუსულად",
     ],
     cta: "VIN-ის შემოწმება",
@@ -59,7 +61,7 @@ const COPY: Record<string, VinPromoCopy> = {
     text: "تاريخ التأمين الكوري: الحوادث والإصلاحات والغرق والتلف الكلي وقراءة العداد وتغيّر الملاك. أدخل رقم الهيكل المكوّن من 17 خانة، فتظهر العلامة التجارية وبلد المصنع وسنة الطراز فورًا.",
     points: [
       "مجانًا وفورًا: العلامة وبلد المصنع وسنة الطراز",
-      "بعد تسجيل دخول مجاني: سجل التصدير مع قراءة العداد والغرق والتلف الكلي",
+      "بعد تسجيل دخول مجاني: سجل التصدير مع قراءة العداد والتلف الكلي",
       "التقرير الكامل — 6 دولارات لكل VIN، بالإنجليزية أو الروسية",
     ],
     cta: "افحص رقم الهيكل",
@@ -79,4 +81,17 @@ export function vinPromoHref(lang: string, placement: VinPromoPlacement): string
         ? "ar/koreancar-vin-check"
         : "en/koreancar-vin-check";
   return `https://caranalizer.com/${path}?utm_source=kaxis&utm_medium=${placement}&utm_campaign=vin_check`;
+}
+
+/** Заголовок блока на главной (`home_partners`). Незнакомая локаль → английский. */
+const PARTNERS_TITLE: Record<string, string> = {
+  ru: "Наши партнёры",
+  en: "Our partners",
+  ko: "파트너",
+  ka: "ჩვენი პარტნიორები",
+  ar: "شركاؤنا",
+};
+
+export function partnersTitle(lang: string): string {
+  return PARTNERS_TITLE[lang] ?? PARTNERS_TITLE.en;
 }
