@@ -88,6 +88,11 @@ TELEGRAM_CHAT_ID=
 TELEGRAM_WORK_CHAT_ID=
 TELEGRAM_WEBHOOK_SECRET=
 
+# Leads to the autopost-core CRM (Telegram bot, src/lib/tgbot/coreLeads.ts) — optional:
+# without either value the bot silently sends nothing
+AUTOPOST_LEADS_URL=       # https://post.dkmatrix.com/api/v1/leads
+AUTOPOST_API_KEY=         # core API key (core: Settings → API keys)
+
 # LLM (SEO generator + blog-generate) — pick one provider
 LLM_PROVIDER=gemini            # or "groq"
 GEMINI_API_KEY=
