@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import Main from "@/components/Home/Main";
 import NavCards from "@/components/Home/NavCards";
+import Partners from "@/components/Home/Partners";
 import { makeAlternates } from "@/lib/seo";
 
 // SSR ради LCP и SEO.
@@ -118,6 +119,7 @@ export default async function Home({ params }: Props) {
     <div className="min-h-[70vh]">
       <Main />
       <NavCards />
+      <Partners lang={lang} />
       {!isCatalogBlocked && (
         <div className="py-16" style={{ backgroundColor: "var(--axis-black)" }}>
           <Suspense fallback={<CarSliderSkeleton />}>
